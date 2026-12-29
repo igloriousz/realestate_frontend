@@ -1,0 +1,73 @@
+---
+// Öne çıkan özellikler: hazır listeden tıklayarak seçilir, listede olmayan elle eklenir.
+// Değer, eskisi gibi satır başına bir özellik olarak gizli alanda gönderilir.
+interface Props { name: string; selected: string[] }
+const { name, selected } = Astro.props
+const groups: [string, string[]][] = [
+  ['İç özellikler', ['Ebeveyn banyosu', 'Giyinme odası', 'Ankastre mutfak', 'Amerikan mutfak', 'Kiler', 'Çelik kapı', 'Isı yalıtımı', 'Çift cam', 'Klima', 'Yerden ısıtma', 'Şömine', 'Akıllı ev', 'Görüntülü diyafon', 'Geniş salon', 'Teras', 'Fransız balkon']],
+  ['Bina ve site', ['Kapalı otopark', 'Açık otopark', 'Güvenlik', 'Kamera sistemi', 'Jeneratör', 'Yüzme havuzu', 'Spor salonu', 'Sauna', 'Çocuk parkı', 'Bahçe', 'Kapıcı', 'Yeni bina', 'Deprem yönetmeliğine uygun']],
+  ['Konum ve manzara', ['Deniz manzarası', 'Doğa manzarası', 'Şehir manzarası', 'Denize yakın', 'Merkezi konum', 'Toplu taşımaya yakın', 'Okula yakın', 'Hastaneye yakın', 'Markete yakın', 'Ana yola cephe', 'Köşe parsel']],
+  ['Durum', ['Tapusu hazır', 'İskanlı', 'Boş', 'Takasa uygun', 'Yatırımlık', 'Yeni boyandı', 'Bakımlı']],
+]
+const known = new Set(groups.flatMap(([, items]) => items))
+const custom = selected.filter((s) => !known.has(s))
+const chip = 'cursor-pointer rounded-full border border-line bg-white px-3.5 py-2 text-sm transition-colors hover:border-navy-700/40 aria-pressed:border-navy-900 aria-pressed:bg-navy-900 aria-pressed:font-semibold aria-pressed:text-white'
+---
+<div data-features>
+  <textarea name={name} hidden>{selected.join('\n')}</textarea>
+  <p class="text-sm text-muted">Portföyde olanlara dokunun; seçilenler koyu görünür. <span data-feature-count class="font-semibold text-ink"></span></p>
+  {groups.map(([title, items]) => (
+    <div class="mt-4">
+      <p class="mb-2 text-[13px] font-semibold">{title}</p>
+      <div class="flex flex-wrap gap-2">
+        {items.map((item) => <button type="button" data-feature={item} aria-pressed={selected.includes(item) ? 'true' : 'false'} class={chip}>{item}</button>)}
+      </div>
+    </div>
+  ))}
+  <div class="mt-4">
+    <p class="mb-2 text-[13px] font-semibold">Sizin eklediğiniz</p>
+    <div class="flex flex-wrap gap-2" data-feature-custom>
+      {custom.map((item) => <button type="button" data-feature={item} aria-pressed="true" class={chip}>{item}</button>)}
+    </div>
+    <div class="mt-2 flex max-w-md gap-2">
+      <input data-feature-input maxlength="40" placeholder="Listede yoksa buraya yazın" aria-label="Yeni özellik" class="h-11 w-full rounded-lg border border-line bg-white px-3 text-sm outline-none focus:border-brand-500" />
+      <button type="button" data-feature-add class="inline-flex h-11 shrink-0 cursor-pointer items-center rounded-lg border border-line bg-white px-4 text-sm font-semibold hover:border-navy-700/40">+ Ekle</button>
+    </div>
+  </div>
+  <template data-feature-template><button type="button" aria-pressed="true" class={chip}></button></template>
+</div>
+
+<script is:inline>
+  for (const root of document.querySelectorAll('[data-features]')) {
+    const field = root.querySelector('textarea')
+    const input = root.querySelector('[data-feature-input]')
+    const customBox = root.querySelector('[data-feature-custom]')
+    const sync = () => {
+      const on = [...root.querySelectorAll('[data-feature][aria-pressed="true"]')].map((b) => b.dataset.feature)
+      field.value = on.join('\n')
+      root.querySelector('[data-feature-count]').textContent = on.length ? `${on.length} özellik seçildi.` : ''
+    }
+    const add = () => {
+      const text = input.value.trim().replace(/\s+/g, ' ').slice(0, 40)
+      if (!text) return
+      const existing = [...root.querySelectorAll('[data-feature]')].find((b) => b.dataset.feature.toLocaleLowerCase('tr') === text.toLocaleLowerCase('tr'))
+      if (existing) existing.setAttribute('aria-pressed', 'true')
+      else {
+        const b = root.querySelector('[data-feature-template]').content.firstElementChild.cloneNode(true)
+        b.dataset.feature = text
+        b.textContent = text
+        customBox.append(b)
+      }
+      input.value = ''
+      sync()
+    }
+    root.addEventListener('click', (e) => {
+      const chip = e.target.closest('[data-feature]')
+      if (chip) { chip.setAttribute('aria-pressed', chip.getAttribute('aria-pressed') === 'true' ? 'false' : 'true'); sync() }
+      else if (e.target.closest('[data-feature-add]')) add()
+    })
+    // Enter formu göndermesin, özelliği eklesin.
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add() } })
+    sync()
+  }
+</script>

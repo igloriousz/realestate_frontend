@@ -1,0 +1,101 @@
+---
+// Açıklama için görsel metin editörü. Biçim, gizli alanda sade işaretli metin olarak saklanır (bkz. lib/rich.ts).
+interface Props { name: string; value: string; min?: number; max?: number; placeholder?: string }
+const { name, value, min = 0, max = 5000, placeholder = '' } = Astro.props
+const tools = [
+  ['bold', 'Kalın', 'font-bold'], ['italic', 'Eğik', 'italic'], ['heading', 'Başlık', ''], ['bullet', '• Liste', ''], ['ordered', '1. Liste', ''],
+]
+const emojis = '🏠 🏡 🏢 🏘️ 🏗️ 🔑 🚪 🛏️ 🛁 🚿 🍽️ 🛋️ 🪟 🌊 🏖️ 🏊 ⛰️ 🌳 🌅 ☀️ 🌙 🚗 🅿️ 🚇 🚌 ✈️ 🏫 🏥 🛒 🏋️ 🎠 🔥 ❄️ 📶 🛗 🛡️ 📍 📐 📞 💬 💰 ⭐ ✅ ✔️ ❗ 🆕 🎯 👍 🤝 ❤️'.split(' ')
+const btn = 'inline-flex h-10 cursor-pointer items-center justify-center rounded-lg border border-line bg-white px-3 text-sm font-semibold transition-colors hover:border-navy-700/40 aria-pressed:border-navy-900 aria-pressed:bg-navy-900 aria-pressed:text-white'
+---
+<div data-rich data-min={min} data-max={max} data-placeholder={placeholder} class="rounded-lg border border-line bg-white focus-within:border-brand-500">
+  <div class="flex flex-wrap items-center gap-1.5 border-b border-line bg-surface/60 p-2" role="toolbar" aria-label="Metin biçimi">
+    {tools.map(([cmd, label, cls]) => <button type="button" data-cmd={cmd} aria-pressed="false" class:list={[btn, cls]}>{label}</button>)}
+    <button type="button" data-cmd="emoji" aria-expanded="false" class={btn}>😀 Simge ekle</button>
+    <button type="button" data-cmd="undo" class={`${btn} ml-auto`}>↶ Geri al</button>
+  </div>
+  <div data-emojis hidden class="grid grid-cols-8 gap-1 border-b border-line p-2 sm:grid-cols-[repeat(17,minmax(0,1fr))]">
+    {emojis.map((e) => <button type="button" data-emoji={e} class="flex h-10 cursor-pointer items-center justify-center rounded-lg text-xl hover:bg-surface">{e}</button>)}
+  </div>
+  <div data-editor></div>
+  <!-- Betik çalışmazsa düz metin kutusu olarak kullanılır -->
+  <textarea name={name} rows="6" maxlength={max} placeholder={placeholder} class="block w-full rounded-b-lg px-3 py-2.5 text-sm leading-relaxed outline-none">{value}</textarea>
+  <p data-count class="border-t border-line px-3 py-1.5 text-xs text-muted"></p>
+</div>
+
+<script>
+  import { Editor, type JSONContent } from '@tiptap/core'
+  import StarterKit from '@tiptap/starter-kit'
+  import { richToHtml } from '../../lib/rich'
+
+  const esc = (t: string) => t.replace(/\*/g, '\\*')
+  /** Satır içi içerik → işaretli metin. */
+  const inline = (node: JSONContent): string =>
+    (node.content ?? [])
+      .map((n) => {
+        if (n.type === 'hardBreak') return '\n'
+        const text = esc(n.text ?? '')
+        if (!text.trim()) return text
+        const marks = (n.marks ?? []).map((m) => m.type)
+        const wrap = marks.includes('bold') ? '**' : marks.includes('italic') ? '*' : ''
+        // Boşluklar işaretin dışında kalmalı, yoksa işaret okunmaz.
+        return wrap ? text.replace(/^(\s*)([\s\S]*?)(\s*)$/, (_, a, b, c) => `${a}${wrap}${b}${wrap}${c}`) : text
+      })
+      .join('')
+  const itemText = (li: JSONContent) => (li.content ?? []).map(inline).join(' ').replace(/\n/g, ' ').trim()
+  /** Editör belgesi → saklanan metin. */
+  const toText = (doc: JSONContent) =>
+    (doc.content ?? [])
+      .map((b) => {
+        if (b.type === 'heading') return `## ${inline(b).replace(/\n/g, ' ')}`
+        if (b.type === 'bulletList') return (b.content ?? []).map((li) => `- ${itemText(li)}`).join('\n')
+        if (b.type === 'orderedList') return (b.content ?? []).map((li, i) => `${i + 1}. ${itemText(li)}`).join('\n')
+        return inline(b)
+      })
+      .filter((s) => s.trim())
+      .join('\n\n')
+
+  for (const root of document.querySelectorAll<HTMLElement>('[data-rich]')) {
+    const field = root.querySelector('textarea')!
+    const count = root.querySelector<HTMLElement>('[data-count]')!
+    const panel = root.querySelector<HTMLElement>('[data-emojis]')!
+    const min = Number(root.dataset.min), max = Number(root.dataset.max)
+    const editor = new Editor({
+      element: root.querySelector<HTMLElement>('[data-editor]')!,
+      extensions: [StarterKit.configure({ blockquote: false, codeBlock: false, code: false, horizontalRule: false, strike: false, link: false, underline: false, heading: { levels: [3] } })],
+      content: richToHtml(field.value),
+      editorProps: { attributes: { class: 'rich min-h-44 px-3 py-2.5 text-[15px] leading-relaxed outline-none', 'aria-label': 'Açıklama', 'data-placeholder': root.dataset.placeholder ?? '' } },
+    })
+    field.hidden = true
+    const sync = () => {
+      field.value = toText(editor.getJSON()).slice(0, max)
+      const n = editor.getText().trim().length
+      count.textContent = min && n < min ? `En az ${min} karakter yazın · şu an ${n}` : `${n} karakter`
+      count.classList.toggle('text-amber-700', !!min && n < min)
+      editor.view.dom.classList.toggle('is-empty', n === 0)
+      const active: Record<string, boolean> = { bold: editor.isActive('bold'), italic: editor.isActive('italic'), heading: editor.isActive('heading'), bullet: editor.isActive('bulletList'), ordered: editor.isActive('orderedList') }
+      for (const b of root.querySelectorAll<HTMLElement>('[data-cmd]')) if (b.dataset.cmd! in active) b.setAttribute('aria-pressed', String(active[b.dataset.cmd!]))
+    }
+    editor.on('update', sync)
+    editor.on('selectionUpdate', sync)
+    sync()
+    root.addEventListener('click', (e) => {
+      const target = e.target as HTMLElement
+      const emoji = target.closest<HTMLElement>('[data-emoji]')?.dataset.emoji
+      if (emoji) return void editor.chain().focus().insertContent(emoji).run()
+      const cmd = target.closest<HTMLElement>('[data-cmd]')?.dataset.cmd
+      if (!cmd) return
+      const c = editor.chain().focus()
+      if (cmd === 'bold') c.toggleBold().run()
+      else if (cmd === 'italic') c.toggleItalic().run()
+      else if (cmd === 'heading') c.toggleHeading({ level: 3 }).run()
+      else if (cmd === 'bullet') c.toggleBulletList().run()
+      else if (cmd === 'ordered') c.toggleOrderedList().run()
+      else if (cmd === 'undo') c.undo().run()
+      else if (cmd === 'emoji') {
+        panel.hidden = !panel.hidden
+        target.closest('[data-cmd]')!.setAttribute('aria-expanded', String(!panel.hidden))
+      }
+    })
+  }
+</script>

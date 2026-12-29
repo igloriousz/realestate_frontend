@@ -32,6 +32,7 @@ import Layout from '../../layouts/Layout.astro'
 import ListingCard from '../../components/ListingCard.astro'
 import { getListing, getSite } from '../../lib/api'
 import { CATEGORY_LABEL, STATUS_BADGE, TYPE_LABEL, formatNumber, formatPhone, formatPrice, portfolioNo } from '../../lib/format'
+import { richToHtml, richToPlain } from '../../lib/rich'
 
 const [data, site] = await Promise.all([getListing(Astro.params.slug!), getSite()])
 if (!data) Astro.response.status = 404
@@ -87,15 +88,16 @@ const mapSrc = l?.lat != null && l.lng != null
 
 // --- SEO: açıklama, paylaşım görseli ve schema.org verisi ---
 const origin = Astro.url.origin
+const plainDescription = l ? richToPlain(l.description) : ''
 const seoDescription = l && [
   `${TYPE_LABEL[l.listingType]} ${CATEGORY_LABEL[l.category].toLocaleLowerCase('tr')}, ${l.district} / ${l.city}.`,
   [l.rooms, `${formatNumber(l.areaM2)} m²`, formatPrice(l)].filter(Boolean).join(', ') + '.',
-  l.description.replace(/\s+/g, ' ').slice(0, 110).trim() + (l.description.length > 110 ? '…' : ''),
+  plainDescription.replace(/\s+/g, ' ').slice(0, 110).trim() + (plainDescription.length > 110 ? '…' : ''),
 ].join(' ')
 const closed = l?.status === 'satildi' || l?.status === 'kiralandi'
 const jsonLd = l ? [
   {
-    '@context': 'https://schema.org', '@type': 'RealEstateListing', '@id': `${pageUrl}#ilan`, url: pageUrl, name: l.title, description: l.description,
+    '@context': 'https://schema.org', '@type': 'RealEstateListing', '@id': `${pageUrl}#ilan`, url: pageUrl, name: l.title, description: plainDescription,
     datePosted: l.createdAt, image: photos.map((p) => origin + large(p)), inLanguage: 'tr',
     offers: {
       '@type': 'Offer', price: l.price, priceCurrency: 'TRY', url: pageUrl,
@@ -202,7 +204,7 @@ const field = 'flex h-11 items-center gap-3 rounded-lg border border-line bg-whi
           <section class="mt-9">
             <span class={bar}></span>
             <h2 class={h2}>Portföy Açıklaması</h2>
-            <p class="mt-3 max-w-[62ch] whitespace-pre-line text-[15px] leading-relaxed text-ink/90">{l.description}</p>
+            <div class="rich mt-3 max-w-[62ch] text-[15px] leading-relaxed text-ink/90" set:html={richToHtml(l.description)} />
           </section>
 
           {l.highlights.length > 0 && (
