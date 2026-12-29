@@ -1,5 +1,6 @@
 import { defineMiddleware } from 'astro:middleware'
 import { DEFAULT_LOCALE, isLocale } from './i18n'
+import { SITE_FALLBACK, getSite } from './lib/api'
 import { SESSION_COOKIE, adminApi, type AdminUser } from './lib/admin'
 
 /** /yonetim altındaki her şey oturum ister (giriş sayfası hariç). Yetki kontrolünün aslı backend'dedir; burası yalnızca kapıdır. */
@@ -11,6 +12,8 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
     to.hostname = to.hostname.slice(4)
     return Response.redirect(to.toString(), 301)
   }
+  // Marka ve iletişim ayarları sayfa başına bir kez okunur; bileşenler Astro.locals.site'ı kullanır.
+  ctx.locals.site = /^\/(api|media)\//.test(path) || path === '/robots.txt' ? SITE_FALLBACK : await getSite()
   // Dil öneki: /en/…, /de/…, /ru/…, /ar/… aynı sayfaları o dilde gösterir. Türkçe önek taşımaz.
   const [, first, ...restParts] = path.split('/')
   ctx.locals.lang = DEFAULT_LOCALE

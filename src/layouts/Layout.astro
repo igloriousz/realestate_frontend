@@ -7,7 +7,6 @@ import Mail from '@lucide/astro/icons/mail'
 import MapPin from '@lucide/astro/icons/map-pin'
 import MessageCircle from '@lucide/astro/icons/message-circle'
 import Logo from '../components/Logo.astro'
-import { getSite } from '../lib/api'
 import { formatPhone } from '../lib/format'
 import { LOCALES, LOCALE_NAME, OG_LOCALE, localePath, useI18n } from '../i18n'
 import Globe from '@lucide/astro/icons/globe'
@@ -35,14 +34,18 @@ const {
   overlay = false,
   cta: ctaProp,
   canonical,
-  image = '/images/hero-1280.webp',
+  image: imageProp,
   noindex = false,
   jsonLd = [],
   ogType = 'website',
 } = Astro.props
-const site = await getSite()
-const { t, href, locale, dir } = useI18n(Astro.locals.lang)
-const description = descriptionProp ?? t.meta.description
+const site = Astro.locals.site
+const { t, href, locale, dir, brand } = useI18n(Astro.locals.lang, site.siteName)
+const description = descriptionProp ?? brand(t.meta.description)
+// Vurgu rengi Ayarlar'dan: açık ve koyu tonları aynı renkten türetilir.
+const brandCss = /^#[0-9a-f]{6}$/i.test(site.brandColor)
+  ? `:root{--color-brand-500:${site.brandColor};--color-brand-400:color-mix(in srgb,${site.brandColor} 72%,white);--color-brand-600:color-mix(in srgb,${site.brandColor} 86%,black);--color-brand-700:color-mix(in srgb,${site.brandColor} 72%,black)}`
+  : ''
 // Ana sayfada iletişim bölümü varsa #iletisim oraya gider; yoksa alt bilgideki iletişim sütununa.
 const isWhatsapp = !ctaProp && !!site.phone
 const cta = ctaProp ?? (site.phone ? { href: `https://wa.me/${site.phone}`, label: 'WhatsApp' } : { href: href('/#iletisim'), label: t.nav.contact })
@@ -55,8 +58,9 @@ const canonicalUrl = origin + href(canonicalPath)
 const alternates = LOCALES.map((l) => ({ lang: l, url: origin + localePath(l, canonicalPath) }))
 // Dil seçici: aynı sayfa, sorgusuyla birlikte, seçilen dilde açılır.
 const switchTo = (l: (typeof LOCALES)[number]) => localePath(l, Astro.url.pathname + Astro.url.search)
+const image = imageProp ?? (site.heroImage || '/images/hero-1280.webp')
 const imageUrl = image.startsWith('http') ? image : origin + image
-const fullTitle = title ? `${title} | NewLife Emlak` : t.meta.homeTitle
+const fullTitle = title ? `${title} | ${site.siteName}` : brand(t.meta.homeTitle)
 const nav = [
   { href: href('/'), label: t.nav.home },
   { href: href('/portfoyler'), label: t.nav.listings },
@@ -117,8 +121,9 @@ const nav = [
     <meta name="twitter:image" content={imageUrl} />
     {jsonLd.map((data) => <script type="application/ld+json" set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />)}
     <meta name="theme-color" content="#121b2d" />
-    <link rel="icon" type="image/png" href="/favicon.png" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    {site.favicon && <link rel="icon" href={site.favicon} />}
+    {site.favicon && <link rel="apple-touch-icon" href={site.favicon} />}
+    {brandCss && <style is:inline set:html={brandCss}></style>}
     <slot name="head" />
   </head>
   <body class="flex min-h-screen flex-col">
@@ -161,7 +166,7 @@ const nav = [
       <div class="mx-auto grid max-w-[1200px] gap-10 px-5 py-14 md:grid-cols-[1.4fr_1fr_1fr] lg:px-8">
         <div id="hakkimizda" class="scroll-mt-24">
           <Logo light href={href('/')} />
-          <p class="mt-5 max-w-sm text-sm leading-relaxed">{t.footer.about}</p>
+          <p class="mt-5 max-w-sm text-sm leading-relaxed">{brand(t.footer.about)}</p>
         </div>
         <div>
           <h2 class="text-sm font-semibold uppercase tracking-widest text-white">{t.footer.listings}</h2>

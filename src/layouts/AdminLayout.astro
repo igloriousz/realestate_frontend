@@ -17,10 +17,15 @@ import ExternalLink from '@lucide/astro/icons/external-link'
 import CircleCheck from '@lucide/astro/icons/circle-check'
 import TriangleAlert from '@lucide/astro/icons/info'
 import { FLASH, ROLE_LABEL } from '../lib/admin'
+import Logo from '../components/Logo.astro'
 
 interface Props { title: string; error?: string | null }
 const { title, error } = Astro.props
 const user = Astro.locals.user!
+const site = Astro.locals.site
+const brandCss = /^#[0-9a-f]{6}$/i.test(site.brandColor)
+  ? `:root{--color-brand-500:${site.brandColor};--color-brand-400:color-mix(in srgb,${site.brandColor} 72%,white);--color-brand-600:color-mix(in srgb,${site.brandColor} 86%,black);--color-brand-700:color-mix(in srgb,${site.brandColor} 72%,black)}`
+  : ''
 const path = Astro.url.pathname
 const flash = FLASH[Astro.url.searchParams.get('m') ?? '']
 
@@ -46,17 +51,18 @@ const active = (n: (typeof nav)[number]) => (n.exact ? path === n.href || path =
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
-    <title>{title} | NewLife Yönetim</title>
-    <link rel="icon" type="image/png" href="/favicon.png" />
+    <title>{title} | {site.siteName} Yönetim</title>
+    {site.favicon && <link rel="icon" href={site.favicon} />}
+    {brandCss && <style is:inline set:html={brandCss}></style>}
   </head>
   <body class="min-h-screen bg-surface lg:grid lg:grid-cols-[240px_1fr]">
     <!-- Telefonda üstte yatay kaydırılan menü, geniş ekranda sol sütun -->
     <aside class="sticky top-0 z-30 bg-navy-900 text-white lg:h-screen lg:overflow-y-auto">
       <div class="flex items-center justify-between gap-3 px-4 py-3 lg:px-5 lg:py-5">
-        <a href="/yonetim" class="flex items-center gap-2.5" aria-label="NewLife Emlak yönetim paneli">
-          <img src="/logo-acik.webp" alt="NewLife Emlak" width="560" height="176" class="h-9 w-auto" />
+        <span class="flex items-center gap-2.5">
+          <Logo light href="/yonetim" size="h-9" class="text-white" />
           <span class="rounded bg-white/10 px-1.5 py-0.5 text-[11px] font-medium text-white/70">Yönetim</span>
-        </a>
+        </span>
         <a href="/" target="_blank" rel="noopener" class="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-white/70 hover:bg-white/10 hover:text-white lg:hidden">Siteyi aç<ExternalLink size={13} /></a>
       </div>
       <div class="hidden px-3 pb-4 lg:block">

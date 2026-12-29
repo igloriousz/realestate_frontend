@@ -2,6 +2,9 @@
 import '@fontsource-variable/plus-jakarta-sans'
 import '../../styles/global.css'
 import { FLASH, SESSION_COOKIE, adminApi, ui } from '../../lib/admin'
+import Logo from '../../components/Logo.astro'
+
+const site = Astro.locals.site
 
 let error: string | null = null
 let email = ''
@@ -26,13 +29,13 @@ const flash = FLASH[Astro.url.searchParams.get('m') ?? '']
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
-    <title>Giriş | NewLife Yönetim</title>
-    <link rel="icon" type="image/png" href="/favicon.png" />
+    <title>Giriş | {site.siteName} Yönetim</title>
+    {site.favicon && <link rel="icon" href={site.favicon} />}
   </head>
   <body class="grid min-h-screen place-items-center bg-navy-900 px-4 py-10">
     <main class="w-full max-w-sm rounded-2xl bg-white p-7 shadow-2xl sm:p-8">
       <div>
-        <img src="/logo.webp" alt="NewLife Emlak" width="560" height="176" class="h-12 w-auto" />
+        <Logo href="/" size="h-12" />
         <p class="mt-2 text-sm text-muted">Yönetim paneli</p>
       </div>
       {error && <p role="alert" class="mt-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}

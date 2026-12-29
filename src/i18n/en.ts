@@ -7,15 +7,15 @@ const suffix: Record<TypeKey, string> = { satilik: 'for Sale', kiralik: 'for Ren
 
 const en: Dict = {
   meta: {
-    homeTitle: "NewLife Emlak | Let's Find Your Dream Home Together",
-    description: 'NewLife Emlak: homes, commercial properties and land for sale and for rent. Let us find the right place for you.',
+    homeTitle: "{site} | Let's Find Your Dream Home Together",
+    description: '{site}: homes, commercial properties and land for sale and for rent. Let us find the right place for you.',
   },
   nav: {
     home: 'Home', listings: 'Properties', about: 'About Us', services: 'Services', contact: 'Contact',
     mainMenu: 'Main menu', mobileMenu: 'Mobile menu', menu: 'Menu', whatsappWrite: 'Message us on WhatsApp', language: 'Language',
   },
   footer: {
-    about: 'NewLife Emlak offers transparent and reliable advice at every step of buying, selling and renting, with homes, commercial properties and land for sale and for rent.',
+    about: '{site} offers transparent and reliable advice at every step of buying, selling and renting, with homes, commercial properties and land for sale and for rent.',
     listings: 'Properties', contact: 'Contact', rights: 'All rights reserved.', license: 'Real Estate Trade Licence No',
     kvkk: 'Privacy Notice (KVKK)', cookiePolicy: 'Cookie Policy', cookiePrefs: 'Cookie preferences',
   },
@@ -37,7 +37,7 @@ const en: Dict = {
     text: 'Browse our homes, commercial properties and land for sale and for rent, and discover the place that suits you best.',
     categories: 'Categories', featured: 'Featured Properties', seeAll: 'See All Properties',
     loadError: 'Properties cannot be loaded right now. Please try again shortly.', noFeatured: 'No featured properties yet.',
-    why: 'Why NewLife Emlak',
+    why: 'Why {site}',
     trust: [
       ['Reliable Service', 'A transparent and safe process.'], ['Expert Team', 'Experienced consultants.'],
       ['Wide Portfolio', 'Options for every need.'], ['Personal Support', 'With you at every step.'],

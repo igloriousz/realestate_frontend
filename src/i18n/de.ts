@@ -7,15 +7,15 @@ const suffix: Record<TypeKey, string> = { satilik: 'zum Kauf', kiralik: 'zur Mie
 
 const de: Dict = {
   meta: {
-    homeTitle: 'NewLife Emlak | Gemeinsam finden wir Ihr Traumhaus',
-    description: 'NewLife Emlak: Wohnungen, Gewerbeimmobilien und Grundstücke zum Kauf und zur Miete. Wir finden gemeinsam das passende Zuhause für Sie.',
+    homeTitle: '{site} | Gemeinsam finden wir Ihr Traumhaus',
+    description: '{site}: Wohnungen, Gewerbeimmobilien und Grundstücke zum Kauf und zur Miete. Wir finden gemeinsam das passende Zuhause für Sie.',
   },
   nav: {
     home: 'Startseite', listings: 'Immobilien', about: 'Über uns', services: 'Leistungen', contact: 'Kontakt',
     mainMenu: 'Hauptmenü', mobileMenu: 'Mobiles Menü', menu: 'Menü', whatsappWrite: 'Per WhatsApp schreiben', language: 'Sprache',
   },
   footer: {
-    about: 'NewLife Emlak begleitet Sie mit Wohn- und Gewerbeimmobilien sowie Grundstücken zum Kauf und zur Miete transparent und zuverlässig durch jeden Schritt.',
+    about: '{site} begleitet Sie mit Wohn- und Gewerbeimmobilien sowie Grundstücken zum Kauf und zur Miete transparent und zuverlässig durch jeden Schritt.',
     listings: 'Immobilien', contact: 'Kontakt', rights: 'Alle Rechte vorbehalten.', license: 'Immobilienhandels-Lizenznr.',
     kvkk: 'Datenschutzhinweis (KVKK)', cookiePolicy: 'Cookie-Richtlinie', cookiePrefs: 'Cookie-Einstellungen',
   },
@@ -37,7 +37,7 @@ const de: Dict = {
     text: 'Entdecken Sie unsere Wohn- und Gewerbeimmobilien sowie Grundstücke zum Kauf und zur Miete und finden Sie das Zuhause, das zu Ihnen passt.',
     categories: 'Kategorien', featured: 'Ausgewählte Immobilien', seeAll: 'Alle Immobilien ansehen',
     loadError: 'Die Immobilien können derzeit nicht geladen werden. Bitte versuchen Sie es in Kürze erneut.', noFeatured: 'Noch keine ausgewählten Immobilien.',
-    why: 'Warum NewLife Emlak',
+    why: 'Warum {site}',
     trust: [
       ['Zuverlässiger Service', 'Transparenter und sicherer Ablauf.'], ['Erfahrenes Team', 'Kompetente Berater.'],
       ['Großes Angebot', 'Optionen für jeden Bedarf.'], ['Persönliche Betreuung', 'Bei jedem Schritt an Ihrer Seite.'],

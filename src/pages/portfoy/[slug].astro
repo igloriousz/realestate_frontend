@@ -30,12 +30,13 @@ import Flame from '@lucide/astro/icons/flame'
 import Sparkles from '@lucide/astro/icons/sparkles'
 import Layout from '../../layouts/Layout.astro'
 import ListingCard from '../../components/ListingCard.astro'
-import { getListing, getSite } from '../../lib/api'
+import { getListing, } from '../../lib/api'
 import { formatPhone, portfolioNo } from '../../lib/format'
 import { richToHtml, richToPlain } from '../../lib/rich'
 import { useI18n } from '../../i18n'
 
-const [data, site] = await Promise.all([getListing(Astro.params.slug!), getSite()])
+const data = await getListing(Astro.params.slug!)
+const site = Astro.locals.site
 if (!data) Astro.response.status = 404
 const l = data?.item
 const i = useI18n(Astro.locals.lang)
@@ -74,7 +75,7 @@ const highlightIcons: [RegExp, typeof Car][] = [
 ]
 const iconFor = (h: string) => highlightIcons.find(([re]) => re.test(h))?.[1] ?? Sparkles
 
-const no = l && portfolioNo(l.id)
+const no = l && portfolioNo(l.id, site.listingPrefix)
 // Paylaşım: yalnızca uygulama yüklü olmasa da tarayıcıda açılan, gerçekten çalışan bağlantılar.
 const pageUrl = l && `${Astro.url.origin}${href(`/portfoy/${l.slug}`)}`
 const enc = encodeURIComponent
@@ -257,7 +258,7 @@ const field = 'flex h-11 items-center gap-3 rounded-lg border border-line bg-whi
               ? <img src={agent.photo} width="160" height="160" alt="" loading="lazy" class="h-20 w-20 shrink-0 rounded-full object-cover" />
               : <span class="grid h-20 w-20 shrink-0 place-items-center rounded-full bg-surface text-muted"><UserRound size={34} /></span>}
             <div class="min-w-0">
-              <p class="text-lg font-bold leading-snug">{agent?.name ?? 'NewLife Emlak'}</p>
+              <p class="text-lg font-bold leading-snug">{agent?.name ?? site.siteName}</p>
               <p class="text-sm text-muted">{agent?.title ? i.value(agent.title) : t.detail.team}</p>
               {agent?.phone && <p class="mt-0.5 text-sm font-medium" dir="ltr">{formatPhone(agent.phone)}</p>}
             </div>

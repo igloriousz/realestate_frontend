@@ -1,0 +1,84 @@
+---
+// Marka görselleri: her işletme kendi logosunu, sekme simgesini ve ana sayfa görselini buradan yükler.
+// Dosya tarayıcıda uygun boya küçültülür; saydam zemin korunur.
+import Upload from '@lucide/astro/icons/upload'
+import { ui, type Settings } from '../../lib/admin'
+
+interface Props { settings: Settings }
+const { settings: s } = Astro.props
+const items = [
+  { kind: 'logo', title: 'Logo', help: 'Açık zeminde görünür: sitenin iç sayfaları ve giriş ekranı. Saydam zeminli PNG en iyi sonucu verir.', value: s.logo, dark: false, box: 'h-24' },
+  { kind: 'logoLight', title: 'Logo (koyu zemin için)', help: 'Ana sayfa görselinin üstünde, alt bilgide ve panel menüsünde görünür. Yazısı açık renkli olan sürümü yükleyin; boş bırakılırsa üstteki logo kullanılır.', value: s.logoLight, dark: true, box: 'h-24' },
+  { kind: 'favicon', title: 'Sekme simgesi', help: 'Tarayıcı sekmesinde ve telefonun ana ekranında görünen küçük kare simge.', value: s.favicon, dark: false, box: 'h-24' },
+  { kind: 'heroImage', title: 'Ana sayfa görseli', help: 'Ana sayfanın en üstündeki büyük fotoğraf. Yatay, geniş bir fotoğraf seçin; boş bırakılırsa hazır görsel kullanılır.', value: s.heroImage, dark: true, box: 'h-36' },
+]
+---
+<div class="grid gap-4 sm:grid-cols-2" data-brand>
+  {items.map((it) => (
+    <div class="rounded-xl border border-line p-4" data-asset={it.kind}>
+      <p class="text-[15px] font-semibold">{it.title}</p>
+      <div class:list={['mt-3 flex items-center justify-center overflow-hidden rounded-lg border border-line p-3', it.box, it.dark ? 'bg-navy-900' : 'bg-surface']}>
+        {it.value
+          ? <img src={it.value} alt={it.title} class:list={[it.kind === 'heroImage' ? 'h-full w-full rounded object-cover' : 'h-full w-full object-contain']} />
+          : <span class:list={['text-sm', it.dark ? 'text-white/60' : 'text-muted']}>Yüklenmedi</span>}
+      </div>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <label class={`${ui.btnGhost} cursor-pointer`}>
+          <Upload size={16} />{it.value ? 'Değiştir' : 'Yükle'}
+          <input type="file" accept="image/png,image/jpeg,image/webp" class="sr-only" />
+        </label>
+        {it.value && <button type="button" data-asset-remove class={ui.btnDanger}>Kaldır</button>}
+      </div>
+      <p class={ui.hint} data-asset-status>{it.help}</p>
+    </div>
+  ))}
+</div>
+
+<script is:inline>
+  // Her tür için hedef boy: logo en çok 720×240, simge 192×192 kare, ana görsel en çok 1920 piksel genişlik.
+  {
+    const SPEC = { logo: { w: 720, h: 240 }, logoLight: { w: 720, h: 240 }, favicon: { w: 192, h: 192, square: true }, heroImage: { w: 1920, h: 1280, photo: true } }
+    const toBlob = (canvas, type, q) => new Promise((r) => canvas.toBlob(r, type, q))
+    for (const box of document.querySelectorAll('[data-asset]')) {
+      const kind = box.dataset.asset
+      const status = box.querySelector('[data-asset-status]')
+      const api = `/yonetim/api/marka/${kind}`
+      const fail = (text) => { status.textContent = text; status.classList.add('text-red-700') }
+      box.querySelector('input[type=file]').addEventListener('change', async (e) => {
+        const file = e.target.files[0]
+        if (!file) return
+        status.classList.remove('text-red-700')
+        status.textContent = 'Yükleniyor…'
+        try {
+          const spec = SPEC[kind]
+          const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' })
+          const scale = Math.min(1, spec.w / bmp.width, spec.h / bmp.height)
+          const w = Math.round(bmp.width * scale), h = Math.round(bmp.height * scale)
+          const canvas = document.createElement('canvas')
+          canvas.width = spec.square ? spec.w : w
+          canvas.height = spec.square ? spec.h : h
+          const ctx = canvas.getContext('2d')
+          ctx.imageSmoothingQuality = 'high'
+          // Kare simgede görsel ortalanır; zemin saydam kalır.
+          ctx.drawImage(bmp, (canvas.width - w) / 2, (canvas.height - h) / 2, w, h)
+          // Fotoğraf: WebP, olmazsa JPEG. Logo ve simge: saydamlık korunsun diye WebP, olmazsa PNG. Simge her tarayıcıda açılsın diye hep PNG.
+          let blob = spec.square ? null : await toBlob(canvas, 'image/webp', spec.photo ? 0.82 : 0.95)
+          if (!blob || blob.type !== 'image/webp') blob = await toBlob(canvas, spec.photo ? 'image/jpeg' : 'image/png', 0.85)
+          const body = new FormData()
+          body.append('file', blob, 'gorsel')
+          const res = await fetch(api, { method: 'POST', body })
+          if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Yüklenemedi')
+          location.reload()
+        } catch (err) {
+          fail(`Görsel yüklenemedi: ${err.message}`)
+        }
+      })
+      box.querySelector('[data-asset-remove]')?.addEventListener('click', async () => {
+        if (!confirm('Bu görsel kaldırılsın mı?')) return
+        const res = await fetch(api, { method: 'DELETE' }).catch(() => null)
+        if (res?.ok) return location.reload()
+        fail('Görsel kaldırılamadı.')
+      })
+    }
+  }
+</script>

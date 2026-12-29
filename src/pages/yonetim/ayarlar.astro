@@ -1,5 +1,6 @@
 ---
 import AdminLayout from '../../layouts/AdminLayout.astro'
+import BrandAssets from '../../components/admin/BrandAssets.astro'
 import { adminApi, ui, type Settings, phoneInput } from '../../lib/admin'
 
 const { user, token } = Astro.locals
@@ -18,7 +19,34 @@ const s = (k: keyof Settings) => String((posted ? posted[k] : res.ok ? res.data.
 const group = `${ui.card} p-4 sm:p-6`
 ---
 <AdminLayout title="Ayarlar" error={error ?? (res.ok ? null : res.error)}>
+  {res.ok && (
+    <section class={`${group} mb-5 max-w-3xl`}>
+      <h2 class="text-base font-semibold">Marka görselleri</h2>
+      <p class="mb-4 mt-1 text-sm text-muted">Sitede, panelde ve paylaşımlarda görünen logo ve görseller. Yükleyince hemen yayına girer.</p>
+      <BrandAssets settings={res.data.settings} />
+    </section>
+  )}
   <form method="post" class="max-w-3xl space-y-5">
+    <fieldset class={group}>
+      <legend class="mb-4 text-base font-semibold">Marka</legend>
+      <div class="grid gap-4 sm:grid-cols-3">
+        <div>
+          <label for="siteName" class={ui.label}>Sitede görünen ad</label>
+          <input id="siteName" name="siteName" maxlength="60" value={s('siteName')} class={ui.input} />
+          <p class={ui.hint}>Sekme başlığında, paylaşımlarda ve logo yokken logonun yerinde görünür.</p>
+        </div>
+        <div>
+          <label for="brandColor" class={ui.label}>Vurgu rengi</label>
+          <input id="brandColor" name="brandColor" type="color" value={s('brandColor') || '#e30a0a'} class="h-11 w-full cursor-pointer rounded-lg border border-line bg-white p-1" />
+          <p class={ui.hint}>Çizgiler, rozetler ve vurgulu düğmeler bu renkte olur. Logonuzun rengini seçin.</p>
+        </div>
+        <div>
+          <label for="listingPrefix" class={ui.label}>Portföy no öneki</label>
+          <input id="listingPrefix" name="listingPrefix" maxlength="5" value={s('listingPrefix')} class={`${ui.input} uppercase`} />
+          <p class={ui.hint}>Örnek: {s('listingPrefix') || 'PF'}-1001</p>
+        </div>
+      </div>
+    </fieldset>
     <fieldset class={group}>
       <legend class="mb-4 text-base font-semibold">Ofis bilgileri</legend>
       <p class="-mt-2 mb-4 text-sm text-muted">Sitenin alt bilgisinde ve ilan sayfalarında gösterilir.</p>

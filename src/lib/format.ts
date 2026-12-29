@@ -44,7 +44,8 @@ export const PRICE_RANGES: Record<ListingType, { value: string; label: string }[
   ],
 }
 
-export const portfolioNo = (id: number) => `NL-${1000 + id}`
+/** Portföy numarası: önek Ayarlar'dan gelir (NL → NL-1001). */
+export const portfolioNo = (id: number, prefix = 'PF') => `${prefix}-${1000 + id}`
 
 /** 905550000001 → +90 555 000 00 01 */
 export function formatPhone(digits: string) {

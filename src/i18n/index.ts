@@ -23,7 +23,7 @@ export const localePath = (locale: Locale, path: string) => (locale === DEFAULT_
 
 export type I18n = ReturnType<typeof useI18n>
 
-export function useI18n(locale: Locale = DEFAULT_LOCALE) {
+export function useI18n(locale: Locale = DEFAULT_LOCALE, siteName = '') {
   const t = DICTS[locale]
   const nf = new Intl.NumberFormat(INTL[locale])
   const number = (n: number) => nf.format(n)
@@ -32,6 +32,8 @@ export function useI18n(locale: Locale = DEFAULT_LOCALE) {
     locale,
     t,
     dir: locale === 'ar' ? ('rtl' as const) : ('ltr' as const),
+    /** Metindeki {site} yer tutucusuna ofisin adını koyar. */
+    brand: (text: string) => text.replaceAll('{site}', siteName),
     /** Site içi bağlantıyı bu dilin adresine çevirir. */
     href: (path: string) => localePath(locale, path),
     number,

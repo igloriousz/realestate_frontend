@@ -8,15 +8,15 @@ const category: Record<CategoryKey, string> = { konut: 'Konut', isyeri: 'İşyer
 
 const tr = {
   meta: {
-    homeTitle: 'NewLife Emlak | Hayalinizdeki Evi Birlikte Bulalım',
-    description: 'NewLife Emlak: satılık ve kiralık konut, iş yeri ve arsa portföyleri. Size en uygun yaşam alanını birlikte bulalım.',
+    homeTitle: '{site} | Hayalinizdeki Evi Birlikte Bulalım',
+    description: '{site}: satılık ve kiralık konut, iş yeri ve arsa portföyleri. Size en uygun yaşam alanını birlikte bulalım.',
   },
   nav: {
     home: 'Ana Sayfa', listings: 'Portföyler', about: 'Hakkımızda', services: 'Hizmetler', contact: 'İletişim',
     mainMenu: 'Ana menü', mobileMenu: 'Mobil menü', menu: 'Menü', whatsappWrite: "WhatsApp'tan yazın", language: 'Dil',
   },
   footer: {
-    about: 'NewLife Emlak; satılık ve kiralık konut, iş yeri ve arsa portföyleriyle, alım satım sürecinin her adımında şeffaf ve güvenilir danışmanlık sunar.',
+    about: '{site}; satılık ve kiralık konut, iş yeri ve arsa portföyleriyle, alım satım sürecinin her adımında şeffaf ve güvenilir danışmanlık sunar.',
     listings: 'Portföyler', contact: 'İletişim', rights: 'Tüm hakları saklıdır.', license: 'Taşınmaz Ticareti Yetki Belgesi No',
     kvkk: 'KVKK Aydınlatma Metni', cookiePolicy: 'Çerez Politikası', cookiePrefs: 'Çerez tercihleri',
   },
@@ -39,7 +39,7 @@ const tr = {
     text: 'Satılık ve kiralık konut, iş yeri ve arsa portföylerimizi inceleyin, size en uygun yaşam alanını keşfedin.',
     categories: 'Kategoriler', featured: 'Öne Çıkan Portföyler', seeAll: 'Tüm Portföyleri Gör',
     loadError: 'Portföyler şu anda yüklenemiyor. Lütfen biraz sonra tekrar deneyin.', noFeatured: 'Henüz öne çıkan portföy yok.',
-    why: 'Neden NewLife Emlak',
+    why: 'Neden {site}',
     trust: [
       ['Güvenilir Hizmet', 'Şeffaf ve güvenli süreç.'], ['Uzman Ekip', 'Deneyimli danışman kadrosu.'],
       ['Geniş Portföy', 'Her ihtiyaca uygun seçenekler.'], ['Size Özel Destek', 'Her adımda yanınızdayız.'],
