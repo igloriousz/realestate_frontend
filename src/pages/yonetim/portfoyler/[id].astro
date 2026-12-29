@@ -102,11 +102,12 @@ const explain = !l ? '' : ({
   arsiv: 'Portföy arşivde, listelerde ve sitede görünmüyor.',
 } as Record<Status, string>)[l.status]
 // Yönetici doğrudan yayına alabildiği için ona "Onaya gönder" gösterilmez; tek, net bir düğme kalır.
-const primaryAll = d ? d.transitions.filter((t) => ['onay_bekliyor', 'yayinda'].includes(t.to)) : []
+// Büyük düğme yalnızca portföy sitede değilken çıkar; yayındayken "Opsiyonu kaldır" diğer işlemler arasındadır.
+const primaryAll = d && notLive ? d.transitions.filter((t) => ['onay_bekliyor', 'yayinda'].includes(t.to)) : []
 const primary = (primaryAll.some((t) => t.to === 'yayinda') ? primaryAll.filter((t) => t.to === 'yayinda') : primaryAll).map((t) => ({ ...t, label: t.label === 'Doğrudan yayınla' ? 'Yayına al' : t.label }))
-const secondary = d ? d.transitions.filter((t) => !['onay_bekliyor', 'yayinda'].includes(t.to)) : []
+const secondary = d ? d.transitions.filter((t) => !primaryAll.some((p) => p.to === t.to)) : []
 const ACTION_HELP: Partial<Record<Status, string>> = {
-  opsiyonlu: 'Kapora alındıysa', satildi: 'Satış tamamlandıysa', kiralandi: 'Kiralama tamamlandıysa', pasif: 'Sitede görünmesin',
+  yayinda: 'Yeniden satışa aç', opsiyonlu: 'Kapora alındıysa', satildi: 'Satış tamamlandıysa', kiralandi: 'Kiralama tamamlandıysa', pasif: 'Sitede görünmesin',
   arsiv: 'Listelerden kaldır', taslak: l?.status === 'onay_bekliyor' ? (isSuper ? 'Danışmana geri gönder' : 'Düzenlemeye devam et') : 'Yeniden düzenle',
 }
 const canDelete = l?.status === 'taslak' && !l.publishedAt
@@ -291,7 +292,7 @@ const eventText = (e: NonNullable<ListingDetail['events']>[number]) =>
             <input type="file" accept="image/jpeg,image/png,image/webp" multiple class="sr-only" data-photo-input />
           </label>
         </div>
-        <p class={ui.hint}>Birden çok fotoğrafı aynı anda seçebilirsiniz. İlk sıradaki fotoğraf ilanın kapağı olur. Her fotoğrafın ortasına silik "{settings?.watermarkText ?? 'NewLife Emlak'}" yazısı kendiliğinden eklenir.</p>
+        <p class={ui.hint}>Birden çok fotoğrafı aynı anda seçebilirsiniz. İlk sıradaki fotoğraf ilanın kapağı olur. Her fotoğrafın ortasına silik "{(settings?.watermarkText ?? 'NewLife Emlak').replace('|', ' / ')}" yazısı kendiliğinden eklenir.</p>
         <p data-photo-status role="status" class="mt-3 hidden rounded-lg bg-surface px-4 py-3 text-[15px] font-medium"></p>
         {photos.length > 0 ? (
           <ul class="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 2xl:grid-cols-4">
@@ -508,17 +509,25 @@ const eventText = (e: NonNullable<ListingDetail['events']>[number]) =>
       const ctx = canvas.getContext('2d')
       ctx.imageSmoothingQuality = 'high'
       ctx.drawImage(bitmap, 0, 0, w, h)
-      // Yazı genişliği fotoğrafın yaklaşık %40'ı; açıkta da koyuda da okunsun diye beyaz yazı + koyu gölge.
-      ctx.font = `700 100px "Plus Jakarta Sans Variable", system-ui, sans-serif`
-      const size = (100 * w * 0.4) / ctx.measureText(WATERMARK).width
-      ctx.font = `700 ${size}px "Plus Jakarta Sans Variable", system-ui, sans-serif`
+      // Filigran bir ya da iki satırdır ("üst|alt"). En geniş satır fotoğrafın yaklaşık %40'ını kaplar;
+      // açıkta da koyuda da okunsun diye beyaz yazı, ince koyu kontur ve gölge.
+      const lines = WATERMARK.split('|').map((t) => t.trim()).filter(Boolean)
+      const FONT = '"Plus Jakarta Sans Variable", system-ui, sans-serif'
+      ctx.font = `700 100px ${FONT}`
+      const widest = Math.max(...lines.map((t) => ctx.measureText(t).width))
+      const size = (100 * w * 0.4) / widest
+      const gap = size * 1.25
+      ctx.font = `700 ${size}px ${FONT}`
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
-      // İnce koyu kontur, beyaz zeminde (gökyüzü, pencere) yazının kaybolmasını önler.
-      ctx.lineWidth = Math.max(1, size * 0.03); ctx.strokeStyle = `rgba(0, 0, 0, ${OPACITY * 0.4})`
-      ctx.strokeText(WATERMARK, w / 2, h / 2)
-      ctx.shadowColor = `rgba(0, 0, 0, ${OPACITY})`; ctx.shadowBlur = size * 0.1
-      ctx.fillStyle = `rgba(255, 255, 255, ${OPACITY})`
-      ctx.fillText(WATERMARK, w / 2, h / 2)
+      lines.forEach((text, k) => {
+        const y = h / 2 + (k - (lines.length - 1) / 2) * gap
+        ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0
+        ctx.lineWidth = Math.max(1, size * 0.03); ctx.strokeStyle = `rgba(0, 0, 0, ${OPACITY * 0.4})`
+        ctx.strokeText(text, w / 2, y)
+        ctx.shadowColor = `rgba(0, 0, 0, ${OPACITY})`; ctx.shadowBlur = size * 0.1
+        ctx.fillStyle = `rgba(255, 255, 255, ${OPACITY})`
+        ctx.fillText(text, w / 2, y)
+      })
       return new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.82))
     }
 

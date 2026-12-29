@@ -63,7 +63,8 @@ const group = `${ui.card} p-4 sm:p-6`
         </div>
         <div>
           <label for="watermarkText" class={ui.label}>Filigran yazısı</label>
-          <input id="watermarkText" name="watermarkText" maxlength="40" value={s('watermarkText')} class={ui.input} />
+          <input id="watermarkText" name="watermarkText" maxlength="80" value={s('watermarkText')} class={ui.input} />
+          <p class={ui.hint}>İki satır yazmak için araya | koyun: üst satır|alt satır</p>
         </div>
         <div>
           <label for="watermarkOpacity" class={ui.label}>Filigran görünürlüğü (%)</label>
