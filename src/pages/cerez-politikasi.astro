@@ -1,8 +1,10 @@
 ---
 import Layout from '../layouts/Layout.astro'
 import { getSite } from '../lib/api'
+import { useI18n } from '../i18n'
 
 const site = await getSite()
+const { t, href } = useI18n(Astro.locals.lang)
 const h2 = 'mt-10 text-xl font-semibold tracking-tight'
 const th = 'border-b border-line bg-surface px-3 py-2.5 text-left font-semibold'
 const td = 'border-b border-line px-3 py-2.5 align-top'
@@ -13,8 +15,9 @@ const rows = [
   ['_gcl_*', 'Pazarlama (onaya bağlı)', 'Google reklamlarına tıklayarak gelen ziyaretlerin ölçülmesi. Yalnızca reklam verildiği dönemlerde kullanılır.', '90 güne kadar'],
 ]
 ---
-<Layout title="Çerez Politikası" description={`${site.companyTitle} sitesinde kullanılan çerezler, amaçları ve tercihlerinizi nasıl değiştirebileceğiniz.`}>
-  <article class="mx-auto max-w-3xl px-5 pt-10 text-[15px] leading-relaxed lg:px-8">
+<Layout title={t.footer.cookiePolicy} description={`${site.companyTitle} sitesinde kullanılan çerezler, amaçları ve tercihlerinizi nasıl değiştirebileceğiniz.`}>
+  <article lang="tr" dir="ltr" class="mx-auto max-w-3xl px-5 pt-10 text-[15px] leading-relaxed lg:px-8">
+    {t.legal.turkishOnly && <p lang={Astro.locals.lang} dir="auto" class="mb-6 rounded-lg bg-surface px-4 py-3 text-sm text-muted">{t.legal.turkishOnly}</p>}
     <span class="block h-0.5 w-10 bg-brand-500"></span>
     <h1 class="mt-4 text-3xl font-semibold tracking-tight">Çerez Politikası</h1>
     <p class="mt-6">
@@ -52,7 +55,7 @@ const rows = [
     <h2 class={h2}>Kişisel verileriniz</h2>
     <p class="mt-3">
       Çerezler yoluyla işlenen veriler dâhil kişisel verilerinizin nasıl işlendiği ve haklarınız için
-      <a href="/kvkk" class="font-semibold underline underline-offset-2">KVKK Aydınlatma Metni</a>'ne bakabilirsiniz.
+      <a href={href('/kvkk')} class="font-semibold underline underline-offset-2">KVKK Aydınlatma Metni</a>'ne bakabilirsiniz.
     </p>
   </article>
 </Layout>

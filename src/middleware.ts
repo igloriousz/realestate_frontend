@@ -1,4 +1,5 @@
 import { defineMiddleware } from 'astro:middleware'
+import { DEFAULT_LOCALE, isLocale } from './i18n'
 import { SESSION_COOKIE, adminApi, type AdminUser } from './lib/admin'
 
 /** /yonetim altındaki her şey oturum ister (giriş sayfası hariç). Yetki kontrolünün aslı backend'dedir; burası yalnızca kapıdır. */
@@ -9,6 +10,16 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
     const to = new URL(ctx.url)
     to.hostname = to.hostname.slice(4)
     return Response.redirect(to.toString(), 301)
+  }
+  // Dil öneki: /en/…, /de/…, /ar/… aynı sayfaları o dilde gösterir. Türkçe önek taşımaz.
+  const [, first, ...restParts] = path.split('/')
+  ctx.locals.lang = DEFAULT_LOCALE
+  if (isLocale(first)) {
+    const rest = `/${restParts.join('/')}`
+    // Türkçenin öneki yoktur; yönetim paneli ve iç uçlar da çevrilmez: öneksiz adrese gönderilir.
+    if (first === DEFAULT_LOCALE || /^\/(yonetim|api|media|sitemap\.xml|robots\.txt)(\/|$)/.test(rest)) return ctx.redirect(rest + ctx.url.search, 301)
+    ctx.locals.lang = first
+    return next(rest + ctx.url.search)
   }
   if (!path.startsWith('/yonetim')) return next()
 

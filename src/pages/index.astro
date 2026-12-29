@@ -18,6 +18,7 @@ import ListingCard from '../components/ListingCard.astro'
 import SearchForm from '../components/SearchForm.astro'
 import { getListings, getLocations, getSite, safe } from '../lib/api'
 import { formatPhone } from '../lib/format'
+import { useI18n } from '../i18n'
 
 const [featured, locations] = await Promise.all([
   safe(getListings({ featured: '1', limit: '4' }), []),
@@ -25,6 +26,7 @@ const [featured, locations] = await Promise.all([
 ])
 
 const site = await getSite()
+const { t, href, locale } = useI18n(Astro.locals.lang)
 const origin = Astro.url.origin
 // Ofis konumu ("enlem,boylam"): anahtarsız OpenStreetMap gömmesi, çevresinde ~600 m.
 const [lat, lng] = site.mapLocation ? site.mapLocation.split(',').map(Number) : []
@@ -42,24 +44,16 @@ const jsonLd = [
     ...(hasMap ? { geo: { '@type': 'GeoCoordinates', latitude: lat, longitude: lng }, hasMap: mapLink } : {}),
   },
   {
-    '@context': 'https://schema.org', '@type': 'WebSite', name: site.companyTitle, url: origin, inLanguage: 'tr',
-    potentialAction: { '@type': 'SearchAction', target: `${origin}/portfoyler?q={search_term_string}`, 'query-input': 'required name=search_term_string' },
+    '@context': 'https://schema.org', '@type': 'WebSite', name: site.companyTitle, url: origin + href('/'), inLanguage: locale,
+    potentialAction: { '@type': 'SearchAction', target: `${origin}${href('/portfoyler')}?q={search_term_string}`, 'query-input': 'required name=search_term_string' },
   },
 ]
 const categories = [
-  { slug: 'konut', label: 'Konut', Icon: House },
-  { slug: 'isyeri', label: 'İşyeri', Icon: Building },
-  { slug: 'arsa', label: 'Arsa', Icon: Layers },
-  { slug: 'villa', label: 'Villa', Icon: HousePlus },
-  { slug: 'proje', label: 'Proje', Icon: Blocks },
-  { slug: 'diger', label: 'Diğer', Icon: KeyRound },
-]
-const trust = [
-  { title: 'Güvenilir Hizmet', text: 'Şeffaf ve güvenli süreç.', Icon: ShieldCheck },
-  { title: 'Uzman Ekip', text: 'Deneyimli danışman kadrosu.', Icon: UsersRound },
-  { title: 'Geniş Portföy', text: 'Her ihtiyaca uygun seçenekler.', Icon: MapPin },
-  { title: 'Size Özel Destek', text: 'Her adımda yanınızdayız.', Icon: Headset },
-]
+  { slug: 'konut', Icon: House }, { slug: 'isyeri', Icon: Building }, { slug: 'arsa', Icon: Layers },
+  { slug: 'villa', Icon: HousePlus }, { slug: 'proje', Icon: Blocks }, { slug: 'diger', Icon: KeyRound },
+].map((c) => ({ ...c, label: t.category[c.slug as keyof typeof t.category] }))
+const trustIcons = [ShieldCheck, UsersRound, MapPin, Headset]
+const trust = t.home.trust.map(([title, text], k) => ({ title, text, Icon: trustIcons[k] }))
 ---
 <Layout overlay canonical="/" jsonLd={jsonLd}>
   <link slot="head" rel="preload" as="image" href="/images/hero-1280.webp" imagesrcset="/images/hero-768.webp 768w, /images/hero-1280.webp 1280w, /images/hero-1920.webp 1920w" imagesizes="100vw" fetchpriority="high" />
@@ -71,7 +65,7 @@ const trust = [
       sizes="100vw" width="1920" height="915" alt="" fetchpriority="high" decoding="async"
       class="absolute inset-0 -z-10 h-full w-full object-cover object-center"
     />
-    <div class="absolute inset-0 -z-10 bg-gradient-to-r from-navy-950/85 via-navy-950/45 to-navy-950/10"></div>
+    <div class="absolute inset-0 -z-10 bg-gradient-to-r from-navy-950/85 via-navy-950/45 to-navy-950/10 rtl:bg-gradient-to-l"></div>
     <div class="absolute inset-x-0 top-0 -z-10 h-40 bg-gradient-to-b from-navy-950/60 to-transparent"></div>
 
     <div class="mx-auto max-w-[1200px] px-5 pb-12 pt-32 lg:px-8">
@@ -79,10 +73,10 @@ const trust = [
         NEWLIFE EMLAK <span class="h-0.5 w-12 bg-brand-500"></span>
       </p>
       <h1 class="mt-4 text-[2.5rem] font-bold leading-[1.12] tracking-tight sm:text-5xl lg:text-[3.25rem]">
-        Hayalinizdeki<br />Evi Birlikte Bulalım
+        {t.home.title1}<br />{t.home.title2}
       </h1>
       <p class="mt-5 max-w-[30rem] text-lg leading-relaxed text-white/90 sm:text-xl">
-        Satılık ve kiralık konut, iş yeri ve arsa portföylerimizi inceleyin, size en uygun yaşam alanını keşfedin.
+        {t.home.text}
       </p>
       <div class="mt-10 max-w-[1030px] text-ink">
         <SearchForm locations={locations.data} />
@@ -90,11 +84,11 @@ const trust = [
     </div>
   </section>
 
-  <section class="mx-auto max-w-[1200px] px-5 pt-10 lg:px-8" aria-label="Kategoriler">
+  <section class="mx-auto max-w-[1200px] px-5 pt-10 lg:px-8" aria-label={t.home.categories}>
     <ul class="mx-auto grid max-w-[960px] grid-cols-3 gap-4 sm:gap-6 md:grid-cols-6 md:gap-10">
       {categories.map(({ slug, label, Icon }) => (
         <li>
-          <a href={`/portfoyler?kategori=${slug}`} class="flex flex-col items-center gap-2 rounded-2xl bg-surface py-4 text-[15px] font-semibold transition hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_12px_28px_-10px_rgb(16_24_40/0.25)]">
+          <a href={href(`/portfoyler?kategori=${slug}`)} class="flex flex-col items-center gap-2 rounded-2xl bg-surface py-4 text-[15px] font-semibold transition hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_12px_28px_-10px_rgb(16_24_40/0.25)]">
             <Icon size={34} stroke-width={1.5} />
             {label}
           </a>
@@ -107,10 +101,10 @@ const trust = [
     <div class="flex items-end justify-between gap-4">
       <div>
         <span class="block h-0.5 w-10 bg-brand-500"></span>
-        <h2 class="mt-4 text-3xl font-semibold tracking-tight">Öne Çıkan Portföyler</h2>
+        <h2 class="mt-4 text-3xl font-semibold tracking-tight">{t.home.featured}</h2>
       </div>
-      <a href="/portfoyler" class="group mb-1 flex shrink-0 items-center gap-2 text-[15px] font-medium hover:text-brand-700">
-        Tüm Portföyleri Gör <ArrowRight size={18} class="transition-transform group-hover:translate-x-1" />
+      <a href={href('/portfoyler')} class="group mb-1 flex shrink-0 items-center gap-2 text-[15px] font-medium hover:text-brand-700">
+        {t.home.seeAll} <ArrowRight size={18} class="transition-transform group-hover:translate-x-1 rtl:rotate-180 rtl:group-hover:-translate-x-1" />
       </a>
     </div>
     {featured.data.length > 0 ? (
@@ -119,13 +113,13 @@ const trust = [
       </div>
     ) : (
       <p class="mt-8 rounded-2xl bg-surface px-6 py-10 text-center text-muted">
-        {featured.failed ? 'Portföyler şu anda yüklenemiyor. Lütfen biraz sonra tekrar deneyin.' : 'Henüz öne çıkan portföy yok.'}
+        {featured.failed ? t.home.loadError : t.home.noFeatured}
       </p>
     )}
   </section>
 
-  <section id="hizmetler" class="mx-auto max-w-[1200px] scroll-mt-24 px-5 pt-16 lg:px-8" aria-label="Neden NewLife Emlak">
-    <ul class="grid gap-y-6 rounded-2xl bg-surface px-6 py-8 sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-line">
+  <section id="hizmetler" class="mx-auto max-w-[1200px] scroll-mt-24 px-5 pt-16 lg:px-8" aria-label={t.home.why}>
+    <ul class="grid gap-y-6 rounded-2xl bg-surface px-6 py-8 sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-line rtl:lg:divide-x-reverse">
       {trust.map(({ title, text, Icon }) => (
         <li class="flex items-center gap-4 lg:justify-center lg:px-4">
           <Icon size={38} stroke-width={1.5} class="shrink-0 text-brand-600" />
@@ -141,19 +135,19 @@ const trust = [
   {hasContact && (
     <section id="iletisim" class="mx-auto max-w-[1200px] scroll-mt-24 px-5 pt-16 lg:px-8">
       <span class="block h-0.5 w-10 bg-brand-500"></span>
-      <h2 class="mt-4 text-2xl font-bold tracking-tight sm:text-3xl">İletişim</h2>
+      <h2 class="mt-4 text-2xl font-bold tracking-tight sm:text-3xl">{t.home.contact}</h2>
       <div class:list={['mt-6 grid overflow-hidden rounded-2xl border border-line bg-white', hasMap && 'md:grid-cols-[1.5fr_1fr]']}>
-        {hasMap && <iframe src={mapSrc} title={`${site.companyTitle} ofis konumu`} loading="lazy" referrerpolicy="no-referrer" class="h-72 w-full border-0 md:h-full md:min-h-80"></iframe>}
+        {hasMap && <iframe src={mapSrc} title={t.home.mapTitle(site.companyTitle)} loading="lazy" referrerpolicy="no-referrer" class="h-72 w-full border-0 md:h-full md:min-h-80"></iframe>}
         <div class="px-6 py-7">
           <p class="text-lg font-semibold">{site.companyTitle}</p>
           <ul class="mt-4 space-y-3.5 text-[15px]">
             {site.address && <li class="flex items-start gap-3"><MapPin size={19} class="mt-0.5 shrink-0 text-brand-600" /><span>{site.address}</span></li>}
-            {site.phone && <li class="flex items-center gap-3"><Phone size={19} class="shrink-0 text-brand-600" /><a href={`tel:+${site.phone}`} class="font-semibold hover:text-brand-700">{formatPhone(site.phone)}</a></li>}
+            {site.phone && <li class="flex items-center gap-3"><Phone size={19} class="shrink-0 text-brand-600" /><a href={`tel:+${site.phone}`} dir="ltr" class="font-semibold hover:text-brand-700">{formatPhone(site.phone)}</a></li>}
             {site.email && <li class="flex items-center gap-3"><Mail size={19} class="shrink-0 text-brand-600" /><a href={`mailto:${site.email}`} class="break-all hover:text-brand-700">{site.email}</a></li>}
           </ul>
           <div class="mt-6 flex flex-wrap gap-2.5">
-            {site.phone && <a href={`https://wa.me/${site.phone}`} target="_blank" rel="noopener" class="inline-flex h-11 items-center justify-center rounded-lg bg-navy-900 px-5 text-sm font-semibold text-white transition-colors hover:bg-navy-800">WhatsApp'tan yazın</a>}
-            {hasMap && <a href={mapLink} target="_blank" rel="noopener" class="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-line px-4 text-sm font-semibold transition-colors hover:border-navy-700/40">Yol tarifi al<ExternalLink size={15} /></a>}
+            {site.phone && <a href={`https://wa.me/${site.phone}`} target="_blank" rel="noopener" class="inline-flex h-11 items-center justify-center rounded-lg bg-navy-900 px-5 text-sm font-semibold text-white transition-colors hover:bg-navy-800">{t.nav.whatsappWrite}</a>}
+            {hasMap && <a href={mapLink} target="_blank" rel="noopener" class="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-line px-4 text-sm font-semibold transition-colors hover:border-navy-700/40">{t.home.directions}<ExternalLink size={15} /></a>}
           </div>
         </div>
       </div>

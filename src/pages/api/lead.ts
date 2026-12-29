@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro'
 import { postLead } from '../../lib/api'
+import { isLocale, localePath } from '../../i18n'
 
 /**
  * Detay sayfasındaki "Bilgi Al" formu buraya gönderilir, talep backend'e iletilir.
@@ -20,5 +21,6 @@ export const POST: APIRoute = async ({ request, redirect }) => {
   }
 
   if (wantsJson) return Response.json(result, { status: result.ok ? 201 : 400 })
-  return redirect(`/portfoy/${encodeURIComponent(slug)}?talep=${result.ok ? 'ok' : 'hata'}#bilgi-al`, 303)
+  const lang = text('lang')
+  return redirect(`${localePath(isLocale(lang) ? lang : 'tr', `/portfoy/${encodeURIComponent(slug)}`)}?talep=${result.ok ? 'ok' : 'hata'}#bilgi-al`, 303)
 }

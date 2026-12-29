@@ -9,6 +9,8 @@ import MessageCircle from '@lucide/astro/icons/message-circle'
 import Logo from '../components/Logo.astro'
 import { getSite } from '../lib/api'
 import { formatPhone } from '../lib/format'
+import { LOCALES, LOCALE_NAME, OG_LOCALE, localePath, useI18n } from '../i18n'
+import Globe from '@lucide/astro/icons/globe'
 
 interface Props {
   title?: string
@@ -29,7 +31,7 @@ interface Props {
 }
 const {
   title,
-  description = 'Satılık ve kiralık konut, iş yeri ve arsa portföyleri. NewLife Emlak ile size en uygun yaşam alanını keşfedin.',
+  description: descriptionProp,
   overlay = false,
   cta: ctaProp,
   canonical,
@@ -39,31 +41,40 @@ const {
   ogType = 'website',
 } = Astro.props
 const site = await getSite()
+const { t, href, locale, dir } = useI18n(Astro.locals.lang)
+const description = descriptionProp ?? t.meta.description
 // Ana sayfada iletişim bölümü varsa #iletisim oraya gider; yoksa alt bilgideki iletişim sütununa.
 const isWhatsapp = !ctaProp && !!site.phone
-const cta = ctaProp ?? (site.phone ? { href: `https://wa.me/${site.phone}`, label: 'WhatsApp' } : { href: '/#iletisim', label: 'İletişim' })
+const cta = ctaProp ?? (site.phone ? { href: `https://wa.me/${site.phone}`, label: 'WhatsApp' } : { href: href('/#iletisim'), label: t.nav.contact })
 const ctaExtra = isWhatsapp ? { target: '_blank', rel: 'noopener' } : {}
 const homeContact = Astro.url.pathname === '/' && !!(site.phone || site.email || site.address || site.mapLocation)
 const origin = Astro.url.origin
-const canonicalUrl = origin + (canonical ?? Astro.url.pathname)
+// Yol her dilde aynıdır; adres dilin önekiyle kurulur. Her dil kendi sayfasını asıl adres sayar, diğerlerini hreflang ile bildirir.
+const canonicalPath = canonical ?? Astro.url.pathname
+const canonicalUrl = origin + href(canonicalPath)
+const alternates = LOCALES.map((l) => ({ lang: l, url: origin + localePath(l, canonicalPath) }))
+// Dil seçici: aynı sayfa, sorgusuyla birlikte, seçilen dilde açılır.
+const switchTo = (l: (typeof LOCALES)[number]) => localePath(l, Astro.url.pathname + Astro.url.search)
 const imageUrl = image.startsWith('http') ? image : origin + image
-const fullTitle = title ? `${title} | NewLife Emlak` : 'NewLife Emlak | Hayalinizdeki Evi Birlikte Bulalım'
+const fullTitle = title ? `${title} | NewLife Emlak` : t.meta.homeTitle
 const nav = [
-  { href: '/', label: 'Ana Sayfa' },
-  { href: '/portfoyler', label: 'Portföyler' },
-  { href: '/#hakkimizda', label: 'Hakkımızda' },
-  { href: '/#hizmetler', label: 'Hizmetler' },
-  { href: '/#iletisim', label: 'İletişim' },
+  { href: href('/'), label: t.nav.home },
+  { href: href('/portfoyler'), label: t.nav.listings },
+  { href: href('/#hakkimizda'), label: t.nav.about },
+  { href: href('/#hizmetler'), label: t.nav.services },
+  { href: href('/#iletisim'), label: t.nav.contact },
 ]
 ---
 <!doctype html>
-<html lang="tr">
+<html lang={locale} dir={dir}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{fullTitle}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={canonicalUrl} />
+    {alternates.map((a) => <link rel="alternate" hreflang={a.lang} href={a.url} />)}
+    <link rel="alternate" hreflang="x-default" href={alternates[0].url} />
     <meta name="robots" content={noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large'} />
     {site.googleVerification && <meta name="google-site-verification" content={site.googleVerification} />}
     {site.tagId && (
@@ -94,7 +105,7 @@ const nav = [
     )}
     <meta property="og:type" content={ogType} />
     <meta property="og:site_name" content={site.companyTitle} />
-    <meta property="og:locale" content="tr_TR" />
+    <meta property="og:locale" content={OG_LOCALE[locale]} />
     <meta property="og:title" content={title ?? fullTitle} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonicalUrl} />
@@ -112,19 +123,29 @@ const nav = [
   <body class="flex min-h-screen flex-col">
     <header class:list={['z-30 w-full', overlay ? 'absolute inset-x-0 top-0 text-white' : 'border-b border-line bg-white text-ink']}>
       <div class="mx-auto flex h-[72px] max-w-[1200px] items-center justify-between gap-6 px-5 lg:px-8">
-        <Logo light={overlay} />
-        <nav class="hidden items-center gap-9 text-[15px] font-medium lg:flex" aria-label="Ana menü">
+        <Logo light={overlay} href={href('/')} />
+        <nav class="hidden items-center gap-9 text-[15px] font-medium lg:flex" aria-label={t.nav.mainMenu}>
           {nav.map((n) => <a href={n.href} class:list={['transition-colors', overlay ? 'hover:text-brand-400' : 'hover:text-brand-700']}>{n.label}</a>)}
         </nav>
-        <div class="flex items-center gap-4">
+        <div class="flex items-center gap-2 sm:gap-3">
+          <details class="group relative" data-lang>
+            <summary class:list={['flex h-10 cursor-pointer list-none items-center gap-1.5 rounded-full px-2.5 text-sm font-semibold uppercase [&::-webkit-details-marker]:hidden', overlay ? 'hover:bg-white/10' : 'hover:bg-surface']} aria-label={t.nav.language}>
+              <Globe size={19} />{locale}
+            </summary>
+            <div class="absolute end-0 top-12 z-40 w-40 rounded-xl bg-white p-1.5 text-ink shadow-xl ring-1 ring-black/5">
+              {LOCALES.map((l) => (
+                <a href={switchTo(l)} hreflang={l} lang={l} aria-current={l === locale ? 'true' : undefined} class="block rounded-lg px-3.5 py-2.5 text-[15px] font-medium hover:bg-surface aria-[current]:bg-surface aria-[current]:font-semibold">{LOCALE_NAME[l]}</a>
+              ))}
+            </div>
+          </details>
           <a href={cta.href} {...ctaExtra} class:list={['hidden items-center gap-2 rounded-xl px-5 py-2.5 text-[15px] font-semibold text-white shadow-sm transition-colors sm:inline-flex', isWhatsapp ? 'bg-[#128c4b] hover:bg-[#0f7a41]' : 'bg-navy-900 ring-1 ring-white/10 hover:bg-navy-800']}>{isWhatsapp && <MessageCircle size={18} />}{cta.label}</a>
           <details class="group relative lg:hidden">
-            <summary class:list={['grid h-10 w-10 cursor-pointer list-none place-items-center rounded-full [&::-webkit-details-marker]:hidden', overlay ? 'hover:bg-white/10' : 'hover:bg-surface']} aria-label="Menü">
+            <summary class:list={['grid h-10 w-10 cursor-pointer list-none place-items-center rounded-full [&::-webkit-details-marker]:hidden', overlay ? 'hover:bg-white/10' : 'hover:bg-surface']} aria-label={t.nav.menu}>
               <Menu size={26} />
             </summary>
-            <nav class="absolute right-0 top-12 w-56 rounded-xl bg-white p-2 text-ink shadow-xl ring-1 ring-black/5" aria-label="Mobil menü">
+            <nav class="absolute end-0 top-12 z-40 w-56 rounded-xl bg-white p-2 text-ink shadow-xl ring-1 ring-black/5" aria-label={t.nav.mobileMenu}>
               {nav.map((n) => <a href={n.href} class="block rounded-lg px-4 py-2.5 text-[15px] font-medium hover:bg-surface">{n.label}</a>)}
-              <a href={cta.href} {...ctaExtra} class:list={['mt-1 flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-[15px] font-semibold text-white sm:hidden', isWhatsapp ? 'bg-[#128c4b]' : 'bg-navy-900']}>{isWhatsapp && <MessageCircle size={18} />}{isWhatsapp ? "WhatsApp'tan yazın" : cta.label}</a>
+              <a href={cta.href} {...ctaExtra} class:list={['mt-1 flex items-center justify-center gap-2 rounded-lg px-4 py-2.5 text-[15px] font-semibold text-white sm:hidden', isWhatsapp ? 'bg-[#128c4b]' : 'bg-navy-900']}>{isWhatsapp && <MessageCircle size={18} />}{isWhatsapp ? t.nav.whatsappWrite : cta.label}</a>
             </nav>
           </details>
         </div>
@@ -138,47 +159,45 @@ const nav = [
     <footer class="mt-20 bg-navy-900 text-white/80">
       <div class="mx-auto grid max-w-[1200px] gap-10 px-5 py-14 md:grid-cols-[1.4fr_1fr_1fr] lg:px-8">
         <div id="hakkimizda" class="scroll-mt-24">
-          <Logo light />
-          <p class="mt-5 max-w-sm text-sm leading-relaxed">
-            NewLife Emlak; satılık ve kiralık konut, iş yeri ve arsa portföyleriyle, alım satım sürecinin her adımında şeffaf ve güvenilir danışmanlık sunar.
-          </p>
+          <Logo light href={href('/')} />
+          <p class="mt-5 max-w-sm text-sm leading-relaxed">{t.footer.about}</p>
         </div>
         <div>
-          <h2 class="text-sm font-semibold uppercase tracking-widest text-white">Portföyler</h2>
+          <h2 class="text-sm font-semibold uppercase tracking-widest text-white">{t.footer.listings}</h2>
           <ul class="mt-4 space-y-2.5 text-sm">
-            <li><a href="/portfoyler?tip=satilik" class="hover:text-brand-400">Satılık</a></li>
-            <li><a href="/portfoyler?tip=kiralik" class="hover:text-brand-400">Kiralık</a></li>
-            <li><a href="/portfoyler?tip=gunluk" class="hover:text-brand-400">Günlük Kiralık</a></li>
+            <li><a href={href('/portfoyler?tip=satilik')} class="hover:text-brand-400">{t.type.satilik}</a></li>
+            <li><a href={href('/portfoyler?tip=kiralik')} class="hover:text-brand-400">{t.type.kiralik}</a></li>
+            <li><a href={href('/portfoyler?tip=gunluk')} class="hover:text-brand-400">{t.type.gunluk}</a></li>
           </ul>
         </div>
         <div id={homeContact ? undefined : 'iletisim'} class="scroll-mt-24">
-          <h2 class="text-sm font-semibold uppercase tracking-widest text-white">İletişim</h2>
+          <h2 class="text-sm font-semibold uppercase tracking-widest text-white">{t.footer.contact}</h2>
           <ul class="mt-4 space-y-3 text-sm">
-            {site.phone && <li class="flex items-center gap-2.5"><Phone size={16} class="shrink-0 text-brand-400" /><a href={`tel:+${site.phone}`} class="hover:text-brand-400">{formatPhone(site.phone)}</a></li>}
+            {site.phone && <li class="flex items-center gap-2.5"><Phone size={16} class="shrink-0 text-brand-400" /><a href={`tel:+${site.phone}`} dir="ltr" class="hover:text-brand-400">{formatPhone(site.phone)}</a></li>}
             {site.email && <li class="flex items-center gap-2.5"><Mail size={16} class="shrink-0 text-brand-400" /><a href={`mailto:${site.email}`} class="break-all hover:text-brand-400">{site.email}</a></li>}
-            <li class="flex items-start gap-2.5"><MapPin size={16} class="mt-0.5 shrink-0 text-brand-400" />{site.address || 'İstanbul, Türkiye'}</li>
+            {site.address && <li class="flex items-start gap-2.5"><MapPin size={16} class="mt-0.5 shrink-0 text-brand-400" />{site.address}</li>}
           </ul>
         </div>
       </div>
-      <div class="border-t border-white/10 px-5 py-5 text-center text-xs text-white/50">© {new Date().getFullYear()} {site.companyTitle}. Tüm hakları saklıdır.{site.licenseNo && <span class="mt-1 block sm:ml-2 sm:mt-0 sm:inline">Taşınmaz Ticareti Yetki Belgesi No: {site.licenseNo}</span>}
+      <div class="border-t border-white/10 px-5 py-5 text-center text-xs text-white/50">© {new Date().getFullYear()} {site.companyTitle}. {t.footer.rights}{site.licenseNo && <span class="mt-1 block sm:ms-2 sm:mt-0 sm:inline">{t.footer.license}: {site.licenseNo}</span>}
         <span class="mt-2 flex flex-wrap justify-center gap-x-4 gap-y-1">
-          <a href="/kvkk" class="hover:text-white">KVKK Aydınlatma Metni</a>
-          <a href="/cerez-politikasi" class="hover:text-white">Çerez Politikası</a>
-          {site.tagId && <button type="button" data-cerez-ac class="cursor-pointer hover:text-white">Çerez tercihleri</button>}
+          <a href={href('/kvkk')} class="hover:text-white">{t.footer.kvkk}</a>
+          <a href={href('/cerez-politikasi')} class="hover:text-white">{t.footer.cookiePolicy}</a>
+          {site.tagId && <button type="button" data-cerez-ac class="cursor-pointer hover:text-white">{t.footer.cookiePrefs}</button>}
         </span>
       </div>
     </footer>
 
     {site.tagId && (
-      <div id="cerez-bandi" hidden role="dialog" aria-label="Çerez tercihleri" class="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-3xl rounded-2xl border border-line bg-white p-4 shadow-2xl sm:p-5">
+      <div id="cerez-bandi" hidden role="dialog" aria-label={t.cookie.aria} class="fixed inset-x-3 bottom-3 z-50 mx-auto max-w-3xl rounded-2xl border border-line bg-white p-4 shadow-2xl sm:p-5">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-center">
           <p class="flex-1 text-sm leading-relaxed text-ink/90">
-            Sitenin çalışması için gerekli olanlar dışında, ziyaretleri ölçmek ve reklamları değerlendirmek için çerez kullanmak istiyoruz. Kabul etmezseniz bu çerezler yazılmaz.
-            <a href="/cerez-politikasi" class="font-semibold underline underline-offset-2">Çerez Politikası</a>
+            {t.cookie.text}
+            <a href={href('/cerez-politikasi')} class="font-semibold underline underline-offset-2">{t.footer.cookiePolicy}</a>
           </p>
           <div class="flex shrink-0 gap-2">
-            <button type="button" data-cerez="ret" class="inline-flex h-11 flex-1 cursor-pointer items-center justify-center rounded-lg border border-line px-5 text-sm font-semibold hover:border-navy-700/40 sm:flex-none">Reddet</button>
-            <button type="button" data-cerez="kabul" class="inline-flex h-11 flex-1 cursor-pointer items-center justify-center rounded-lg bg-navy-900 px-5 text-sm font-semibold text-white hover:bg-navy-800 sm:flex-none">Kabul et</button>
+            <button type="button" data-cerez="ret" class="inline-flex h-11 flex-1 cursor-pointer items-center justify-center rounded-lg border border-line px-5 text-sm font-semibold hover:border-navy-700/40 sm:flex-none">{t.cookie.reject}</button>
+            <button type="button" data-cerez="kabul" class="inline-flex h-11 flex-1 cursor-pointer items-center justify-center rounded-lg bg-navy-900 px-5 text-sm font-semibold text-white hover:bg-navy-800 sm:flex-none">{t.cookie.accept}</button>
           </div>
         </div>
       </div>
@@ -199,5 +218,9 @@ const nav = [
       </script>
     )}
 
+    <script is:inline>
+      // Açık dil ve menü kutuları dışarı tıklanınca kapanır.
+      document.addEventListener('click', (e) => { for (const d of document.querySelectorAll('header details[open]')) if (!d.contains(e.target)) d.open = false })
+    </script>
   </body>
 </html>
