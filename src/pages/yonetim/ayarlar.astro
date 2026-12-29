@@ -79,6 +79,11 @@ const group = `${ui.card} p-4 sm:p-6`
         <input id="googleVerification" name="googleVerification" maxlength="300" value={s('googleVerification')} placeholder="Search Console → HTML etiketi yöntemindeki kod" class={ui.input} />
         <p class={ui.hint}>Search Console'da mülk eklerken "HTML etiketi" yöntemini seçin; verilen etiketi ya da içindeki kodu buraya yapıştırın. Kaydedince sitenin her sayfasına eklenir. Doğrulamadan sonra Search Console'a site haritası olarak <strong>/sitemap.xml</strong> adresini verin.</p>
       </div>
+      <div class="mt-4">
+        <label for="tagId" class={ui.label}>Google etiketi (Tag Manager ya da Analytics)</label>
+        <input id="tagId" name="tagId" maxlength="2000" value={s('tagId')} placeholder="GTM-XXXXXXX ya da G-XXXXXXXXXX" class={ui.input} />
+        <p class={ui.hint}>Kimliği ya da Google'ın verdiği kod parçasını yapıştırın. Kaydedince sitenin ziyaretçi sayfalarına eklenir (yönetim paneline eklenmez) ve çerez onay bandı görünür. Ziyaretçi kabul etmeden çerez yazılmaz. Boş bırakılırsa izleme kapalıdır.</p>
+      </div>
     </fieldset>
     <button type="submit" class={ui.btn}>Ayarları kaydet</button>
   </form>

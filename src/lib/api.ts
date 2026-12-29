@@ -128,8 +128,8 @@ export async function safe<T>(p: Promise<T>, fallback: T): Promise<{ data: T; fa
 }
 
 /** Ofisin herkese açık bilgileri (panelde Ayarlar'dan girilir). */
-export type SiteInfo = { companyTitle: string; licenseNo: string; phone: string; email: string; address: string; googleVerification: string; mapLocation: string }
-export const SITE_FALLBACK: SiteInfo = { companyTitle: 'NewLife Emlak', licenseNo: '', phone: '', email: '', address: '', googleVerification: '', mapLocation: '' }
+export type SiteInfo = { companyTitle: string; licenseNo: string; phone: string; email: string; address: string; googleVerification: string; mapLocation: string; tagId: string }
+export const SITE_FALLBACK: SiteInfo = { companyTitle: 'NewLife Emlak', licenseNo: '', phone: '', email: '', address: '', googleVerification: '', mapLocation: '', tagId: '' }
 
 export async function getSite(): Promise<SiteInfo> {
   try {

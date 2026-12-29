@@ -1,27 +1,92 @@
 ---
 import Layout from '../layouts/Layout.astro'
 import { getSite } from '../lib/api'
+import { formatPhone } from '../lib/format'
 
 const site = await getSite()
+const h2 = 'mt-10 text-xl font-semibold tracking-tight'
+const list = 'mt-3 list-disc space-y-1.5 pl-5'
+const th = 'border-b border-line bg-surface px-3 py-2.5 text-left font-semibold'
+const td = 'border-b border-line px-3 py-2.5 align-top'
+const purposes = [
+  ['Sitedeki "Bilgi Al" formunu dolduran ziyaretçi', 'Ad soyad, telefon, ilgilendiği portföy, talep tarihi', 'Talebi yanıtlamak, portföy hakkında bilgi vermek, gösterim planlamak', 'Sözleşmenin kurulması için gerekli olması (md. 5/2-c), meşru menfaat (md. 5/2-f)'],
+  ['Portföyünü bize veren mal sahibi', 'Ad soyad, telefon, e-posta, taşınmazın adresi ve tapu bilgileri, yetkilendirme sözleşmesi', 'Yetkilendirme sözleşmesini kurmak ve yürütmek, ilanı yayımlamak, mevzuattaki kayıt yükümlülüklerini yerine getirmek', 'Sözleşmenin kurulması ve ifası (md. 5/2-c), hukuki yükümlülük (md. 5/2-ç)'],
+  ['Taşınmaz gösterilen ya da alım, kiralama yapan müşteri', 'Ad soyad, telefon, gösterilen portföy ve tarihi, yer gösterme belgesi, işlem bilgileri', 'Yer gösterme ve alım satım/kiralama sürecini yürütmek, hizmet bedelini belgelemek', 'Sözleşmenin kurulması ve ifası (md. 5/2-c), hukuki yükümlülük (md. 5/2-ç), hakkın tesisi ve korunması (md. 5/2-e)'],
+  ['Tüm site ziyaretçileri', 'Geri döndürülemez biçimde özetlenmiş IP adresi (kısa süreli), onay verilirse çerez verileri', 'Formların kötüye kullanılmasını önlemek; onay verilirse ziyaretleri ölçmek', 'Meşru menfaat (md. 5/2-f); çerezler için açık rıza (md. 5/1)'],
+]
 ---
-<Layout title="Kişisel Verilerin Korunması" description="NewLife Emlak kişisel verilerin işlenmesine ilişkin aydınlatma metni.">
+<Layout title="KVKK Aydınlatma Metni" description={`${site.companyTitle} kişisel verilerin işlenmesine ilişkin aydınlatma metni: hangi veriler, hangi amaçla işlenir, haklarınız nelerdir.`}>
   <article class="mx-auto max-w-3xl px-5 pt-10 text-[15px] leading-relaxed lg:px-8">
     <span class="block h-0.5 w-10 bg-brand-500"></span>
     <h1 class="mt-4 text-3xl font-semibold tracking-tight">Kişisel Verilerin İşlenmesine İlişkin Aydınlatma Metni</h1>
     <p class="mt-6">
-      Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu kapsamında, sitemizdeki "Bilgi Al" formu aracılığıyla paylaştığınız kişisel verilerin
-      veri sorumlusu sıfatıyla {site.companyTitle} tarafından nasıl işlendiğini açıklar.
+      Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu'nun ("Kanun") 10. maddesi uyarınca, kişisel verilerinizin veri sorumlusu sıfatıyla
+      {site.companyTitle} tarafından hangi amaçlarla işlendiğini, kimlere aktarıldığını ve bu konudaki haklarınızı açıklar.
     </p>
-    <h2 class="mt-8 text-xl font-semibold">İşlenen veriler ve amaç</h2>
-    <p class="mt-2">Formda yazdığınız ad soyad ve telefon numarası, ilgilendiğiniz portföy hakkında sizi bilgilendirmek ve talebinizi takip etmek amacıyla işlenir.</p>
-    <h2 class="mt-8 text-xl font-semibold">Verilere kimler erişir</h2>
-    <p class="mt-2">Talebiniz yalnızca ilgili portföyün danışmanı ve ofis yöneticisi tarafından görülür. Verileriniz pazarlama amacıyla üçüncü kişilerle paylaşılmaz.</p>
-    <h2 class="mt-8 text-xl font-semibold">Saklama süresi</h2>
-    <p class="mt-2">Sonuçlanmayan taleplere ait ad soyad ve telefon bilgisi, talebin kapanmasından 180 gün sonra sistemden silinir.</p>
-    <h2 class="mt-8 text-xl font-semibold">Haklarınız</h2>
-    <p class="mt-2">
-      Kanun'un 11. maddesi uyarınca verilerinizin işlenip işlenmediğini öğrenme, düzeltilmesini ya da silinmesini isteme haklarına sahipsiniz.
-      Başvurularınızı {site.email ? <a href={`mailto:${site.email}`} class="font-semibold underline underline-offset-2">{site.email}</a> : 'ofisimizin iletişim adresi'} üzerinden iletebilirsiniz.
+
+    <h2 class={h2}>1. Veri sorumlusu</h2>
+    <p class="mt-3">
+      <strong>{site.companyTitle}</strong>
+      {site.address && <Fragment><br />{site.address}</Fragment>}
+      {site.phone && <Fragment><br />Telefon: {formatPhone(site.phone)}</Fragment>}
+      {site.email && <Fragment><br />E-posta: {site.email}</Fragment>}
+      {site.licenseNo && <Fragment><br />Taşınmaz Ticareti Yetki Belgesi No: {site.licenseNo}</Fragment>}
     </p>
+
+    <h2 class={h2}>2. İşlenen veriler, amaçlar ve hukuki sebepler</h2>
+    <div class="mt-4 overflow-x-auto rounded-xl border border-line">
+      <table class="w-full min-w-[640px] border-collapse text-sm">
+        <thead><tr><th class={th}>Kimin verisi</th><th class={th}>Hangi veriler</th><th class={th}>Amaç</th><th class={th}>Hukuki sebep</th></tr></thead>
+        <tbody>{purposes.map((row) => <tr>{row.map((cell) => <td class={td}>{cell}</td>)}</tr>)}</tbody>
+      </table>
+    </div>
+    <p class="mt-3">Sitede kimlik numarası, sağlık verisi gibi özel nitelikli kişisel veri talep etmiyoruz; formlara bu tür bilgileri yazmamanızı rica ederiz.</p>
+
+    <h2 class={h2}>3. Verilerin toplanma yöntemi</h2>
+    <p class="mt-3">
+      Verileriniz; sitedeki formlar, telefon ve mesajlaşma uygulamaları üzerinden bize ulaşmanız, ofisimizde yüz yüze görüşmeler ve imzalanan sözleşme ile belgeler
+      aracılığıyla, kısmen otomatik yollarla toplanır.
+    </p>
+
+    <h2 class={h2}>4. Verilere kimler erişir, kimlere aktarılır</h2>
+    <ul class={list}>
+      <li><strong>Ofis içinde:</strong> talebiniz yalnızca ilgili portföyün danışmanı ve ofis yöneticisi tarafından görülür.</li>
+      <li><strong>Hizmet sağlayıcılar:</strong> sitemiz ve kayıtlarımız, barındırma hizmeti aldığımız Cloudflare ve veritabanı hizmeti aldığımız Neon altyapısında tutulur. Bu sağlayıcıların sunucuları yurt dışında (ağırlıklı olarak Avrupa Birliği'nde) bulunduğundan verileriniz, Kanun'un 9. maddesine uygun olarak yurt dışına aktarılmaktadır.</li>
+      <li><strong>Google:</strong> yalnızca çerez onayı verdiyseniz, ziyaret ölçümü için Google'ın hizmetleri kullanılır. Ayrıntılar <a href="/cerez-politikasi" class="font-semibold underline underline-offset-2">Çerez Politikası</a>'ndadır.</li>
+      <li><strong>İşlemin tarafları ve resmî kurumlar:</strong> alım satım ya da kiralama işlemi için gerekli olduğu ölçüde işlemin diğer tarafı, tapu müdürlüğü, noter ve yetkili kamu kurumları.</li>
+    </ul>
+    <p class="mt-3">Verileriniz pazarlama amacıyla üçüncü kişilere satılmaz, kiralanmaz.</p>
+
+    <h2 class={h2}>5. Saklama süreleri</h2>
+    <ul class={list}>
+      <li>Sonuçlanmayan taleplere ait ad soyad ve telefon bilgisi, talebin kapanmasından <strong>180 gün</strong> sonra sistemden silinir.</li>
+      <li>Formların kötüye kullanılmasını önlemek için tutulan özetlenmiş IP kayıtları 24 saat sonra silinir.</li>
+      <li>Sözleşme, yer gösterme belgesi ve işlem kayıtları, taşınmaz ticareti ve vergi mevzuatında öngörülen süreler ile zamanaşımı süreleri boyunca saklanır.</li>
+    </ul>
+
+    <h2 class={h2}>6. Haklarınız</h2>
+    <p class="mt-3">Kanun'un 11. maddesi uyarınca veri sorumlusuna başvurarak:</p>
+    <ul class={list}>
+      <li>kişisel verilerinizin işlenip işlenmediğini öğrenme,</li>
+      <li>işlenmişse buna ilişkin bilgi talep etme,</li>
+      <li>işlenme amacını ve amacına uygun kullanılıp kullanılmadığını öğrenme,</li>
+      <li>yurt içinde ya da yurt dışında aktarıldığı üçüncü kişileri bilme,</li>
+      <li>eksik ya da yanlış işlenmişse düzeltilmesini isteme,</li>
+      <li>Kanun'un 7. maddesindeki şartlar çerçevesinde silinmesini ya da yok edilmesini isteme,</li>
+      <li>düzeltme ve silme işlemlerinin, verilerin aktarıldığı üçüncü kişilere bildirilmesini isteme,</li>
+      <li>münhasıran otomatik sistemlerle analiz edilmesi sonucu aleyhinize bir sonucun ortaya çıkmasına itiraz etme,</li>
+      <li>Kanun'a aykırı işleme nedeniyle zarara uğramanız hâlinde zararın giderilmesini talep etme</li>
+    </ul>
+    <p class="mt-3">haklarına sahipsiniz.</p>
+
+    <h2 class={h2}>7. Başvuru</h2>
+    <p class="mt-3">
+      Başvurularınızı kimliğinizi doğrulayan bilgilerle birlikte
+      {site.address ? <Fragment> yazılı olarak <strong>{site.address}</strong> adresine</Fragment> : ' yazılı olarak ofis adresimize'}
+      {site.email && <Fragment> ya da <a href={`mailto:${site.email}`} class="font-semibold underline underline-offset-2">{site.email}</a> e-posta adresine</Fragment>}
+      {' '}iletebilirsiniz. Başvurunuz en geç <strong>30 gün</strong> içinde ücretsiz olarak yanıtlanır; yanıtın ayrıca bir maliyet gerektirmesi hâlinde Kişisel Verileri Koruma Kurulu'nun belirlediği tarife uygulanabilir.
+      Yanıtı yetersiz bulursanız Kişisel Verileri Koruma Kurulu'na şikâyette bulunabilirsiniz.
+    </p>
+    <p class="mt-8 text-sm text-muted">Bu metin, hizmetlerimizdeki ya da mevzuattaki değişikliklere göre güncellenebilir; güncel hâli bu sayfada yayımlanır.</p>
   </article>
 </Layout>

@@ -44,7 +44,7 @@ export const LEAD_STATUS_STYLE: Record<LeadStatus, string> = {
   teklif: 'bg-brand-500/20 text-brand-700', kazanildi: 'bg-emerald-100 text-emerald-800', kaybedildi: 'bg-slate-200 text-slate-600',
 }
 export type Owner = { id: number; name: string; phone: string; email: string; note: string; agentId: number | null; agentName?: string | null; listingCount?: number }
-export type Settings = { companyTitle: string; licenseNo: string; phone: string; email: string; address: string; defaultCommission: string; watermarkText: string; watermarkOpacity: string; googleVerification: string; mapLocation: string }
+export type Settings = { companyTitle: string; licenseNo: string; phone: string; email: string; address: string; defaultCommission: string; watermarkText: string; watermarkOpacity: string; googleVerification: string; mapLocation: string; tagId: string }
 export const DEED_STATUSES = ['Kat Mülkiyetli', 'Kat İrtifaklı', 'Hisseli Tapu', 'Müstakil Tapulu', 'Arsa Tapulu', 'Kooperatif Hisseli Tapu']
 export type ListingDetail = {
   listing: AdminListing

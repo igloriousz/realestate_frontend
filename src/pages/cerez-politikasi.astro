@@ -1,0 +1,58 @@
+---
+import Layout from '../layouts/Layout.astro'
+import { getSite } from '../lib/api'
+
+const site = await getSite()
+const h2 = 'mt-10 text-xl font-semibold tracking-tight'
+const th = 'border-b border-line bg-surface px-3 py-2.5 text-left font-semibold'
+const td = 'border-b border-line px-3 py-2.5 align-top'
+const rows = [
+  ['nl_cerez', 'Zorunlu', 'Çerez tercihinizi (kabul / ret) hatırlar. Tarayıcınızın yerel deposunda tutulur, bize gönderilmez.', 'Siz silene kadar'],
+  ['nl_oturum', 'Zorunlu', 'Yalnızca ofis çalışanlarının yönetim paneline girişinde kullanılır. Ziyaretçilere yazılmaz.', '14 gün'],
+  ['_ga, _ga_*', 'Analitik (onaya bağlı)', 'Google Analytics: ziyaretçileri birbirinden ayırt ederek ziyaret sayısını ve hangi sayfaların görüldüğünü ölçer.', '2 yıla kadar'],
+  ['_gcl_*', 'Pazarlama (onaya bağlı)', 'Google reklamlarına tıklayarak gelen ziyaretlerin ölçülmesi. Yalnızca reklam verildiği dönemlerde kullanılır.', '90 güne kadar'],
+]
+---
+<Layout title="Çerez Politikası" description={`${site.companyTitle} sitesinde kullanılan çerezler, amaçları ve tercihlerinizi nasıl değiştirebileceğiniz.`}>
+  <article class="mx-auto max-w-3xl px-5 pt-10 text-[15px] leading-relaxed lg:px-8">
+    <span class="block h-0.5 w-10 bg-brand-500"></span>
+    <h1 class="mt-4 text-3xl font-semibold tracking-tight">Çerez Politikası</h1>
+    <p class="mt-6">
+      Çerezler, bir siteyi ziyaret ettiğinizde tarayıcınıza kaydedilen küçük metin dosyalarıdır. Bu sayfa, {site.companyTitle} sitesinde hangi çerezlerin
+      ne amaçla kullanıldığını ve tercihinizi nasıl değiştirebileceğinizi açıklar.
+    </p>
+
+    <h2 class={h2}>Kullandığımız çerez türleri</h2>
+    <ul class="mt-3 list-disc space-y-1.5 pl-5">
+      <li><strong>Zorunlu:</strong> sitenin çalışması ve tercihinizin hatırlanması için gereklidir; onay gerektirmez.</li>
+      <li><strong>Analitik ve pazarlama:</strong> ziyaretleri ölçmemize ve reklamlarımızın işe yarayıp yaramadığını anlamamıza yardımcı olur. <strong>Yalnızca "Kabul et" derseniz</strong> yazılır; reddederseniz ya da bir seçim yapmazsanız yazılmaz.</li>
+    </ul>
+
+    <h2 class={h2}>Çerez listesi</h2>
+    <div class="mt-4 overflow-x-auto rounded-xl border border-line">
+      <table class="w-full min-w-[600px] border-collapse text-sm">
+        <thead><tr><th class={th}>Ad</th><th class={th}>Tür</th><th class={th}>Amaç</th><th class={th}>Süre</th></tr></thead>
+        <tbody>{rows.map((row) => <tr>{row.map((cell, i) => <td class:list={[td, i === 0 && 'font-mono text-[13px]']}>{cell}</td>)}</tr>)}</tbody>
+      </table>
+    </div>
+    <p class="mt-3">
+      Analitik ve pazarlama çerezleri Google tarafından sağlanır; onay vermeniz hâlinde bu veriler Google'ın yurt dışındaki sunucularında işlenir.
+      {!site.tagId && ' Şu anda sitede analitik ve pazarlama çerezleri kullanılmamaktadır.'}
+    </p>
+
+    <h2 class={h2}>Tercihinizi değiştirme</h2>
+    <p class="mt-3">
+      Verdiğiniz onayı dilediğiniz zaman geri alabilirsiniz.
+      {site.tagId
+        ? <Fragment> Bunun için <button type="button" data-cerez-ac class="cursor-pointer font-semibold underline underline-offset-2">çerez tercihlerini açın</button> ya da sayfanın en altındaki "Çerez tercihleri" bağlantısını kullanın.</Fragment>
+        : ' Çerez kullanımı başladığında sayfanın altında bir tercih bağlantısı yer alacaktır.'}
+      {' '}Ayrıca tarayıcınızın ayarlarından kayıtlı çerezleri silebilir ya da çerezleri tümüyle engelleyebilirsiniz.
+    </p>
+
+    <h2 class={h2}>Kişisel verileriniz</h2>
+    <p class="mt-3">
+      Çerezler yoluyla işlenen veriler dâhil kişisel verilerinizin nasıl işlendiği ve haklarınız için
+      <a href="/kvkk" class="font-semibold underline underline-offset-2">KVKK Aydınlatma Metni</a>'ne bakabilirsiniz.
+    </p>
+  </article>
+</Layout>

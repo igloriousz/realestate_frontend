@@ -18,6 +18,7 @@ export const GET: APIRoute = async ({ url }) => {
     ...categories.map((c) => ({ loc: `/portfoyler?kategori=${c}`, lastmod: newest, priority: '0.7' })),
     ...listings.map((l) => ({ loc: `/portfoy/${l.slug}`, lastmod: l.updatedAt, priority: '0.8' })),
     { loc: '/kvkk', priority: '0.2' },
+    { loc: '/cerez-politikasi', priority: '0.2' },
   ]
   const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;')
   const body =
