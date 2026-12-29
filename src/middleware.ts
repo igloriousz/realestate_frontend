@@ -11,7 +11,7 @@ export const onRequest = defineMiddleware(async (ctx, next) => {
     to.hostname = to.hostname.slice(4)
     return Response.redirect(to.toString(), 301)
   }
-  // Dil öneki: /en/…, /de/…, /ar/… aynı sayfaları o dilde gösterir. Türkçe önek taşımaz.
+  // Dil öneki: /en/…, /de/…, /ru/…, /ar/… aynı sayfaları o dilde gösterir. Türkçe önek taşımaz.
   const [, first, ...restParts] = path.split('/')
   ctx.locals.lang = DEFAULT_LOCALE
   if (isLocale(first)) {

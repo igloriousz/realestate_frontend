@@ -1,19 +1,20 @@
-// Çok dilli site: Türkçe kökte (/portfoyler), diğer diller önekle (/en/portfoyler, /de/…, /ar/…) yayınlanır.
+// Çok dilli site: Türkçe kökte (/portfoyler), diğer diller önekle (/en/portfoyler, /de/…, /ru/…, /ar/…) yayınlanır.
 // Sabit metinler dil dosyalarından gelir; ilan başlığı ve açıklaması yazıldığı dilde (Türkçe) kalır.
 import ar from './ar'
 import { translateValue } from './data'
 import de from './de'
 import en from './en'
+import ru from './ru'
 import tr, { type Dict } from './tr'
 
-export const LOCALES = ['tr', 'en', 'de', 'ar'] as const
+export const LOCALES = ['tr', 'en', 'de', 'ru', 'ar'] as const
 export type Locale = (typeof LOCALES)[number]
 export const DEFAULT_LOCALE: Locale = 'tr'
-export const LOCALE_NAME: Record<Locale, string> = { tr: 'Türkçe', en: 'English', de: 'Deutsch', ar: 'العربية' }
+export const LOCALE_NAME: Record<Locale, string> = { tr: 'Türkçe', en: 'English', de: 'Deutsch', ru: 'Русский', ar: 'العربية' }
 /** Sayı ve tarih biçimi. Arapçada fiyatlar karışmasın diye Latin rakamları kullanılır. */
-const INTL: Record<Locale, string> = { tr: 'tr-TR', en: 'en-GB', de: 'de-DE', ar: 'ar-u-nu-latn' }
-export const OG_LOCALE: Record<Locale, string> = { tr: 'tr_TR', en: 'en_GB', de: 'de_DE', ar: 'ar_AR' }
-const DICTS: Record<Locale, Dict> = { tr, en, de, ar }
+const INTL: Record<Locale, string> = { tr: 'tr-TR', en: 'en-GB', de: 'de-DE', ru: 'ru-RU', ar: 'ar-u-nu-latn' }
+export const OG_LOCALE: Record<Locale, string> = { tr: 'tr_TR', en: 'en_GB', de: 'de_DE', ru: 'ru_RU', ar: 'ar_AR' }
+const DICTS: Record<Locale, Dict> = { tr, en, de, ru, ar }
 
 export const isLocale = (v: string | undefined): v is Locale => !!v && (LOCALES as readonly string[]).includes(v)
 
