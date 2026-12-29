@@ -10,10 +10,14 @@ import ShieldCheck from '@lucide/astro/icons/shield-check'
 import UsersRound from '@lucide/astro/icons/users-round'
 import MapPin from '@lucide/astro/icons/map-pin'
 import Headset from '@lucide/astro/icons/headset'
+import Phone from '@lucide/astro/icons/phone'
+import Mail from '@lucide/astro/icons/mail'
+import ExternalLink from '@lucide/astro/icons/external-link'
 import Layout from '../layouts/Layout.astro'
 import ListingCard from '../components/ListingCard.astro'
 import SearchForm from '../components/SearchForm.astro'
 import { getListings, getLocations, getSite, safe } from '../lib/api'
+import { formatPhone } from '../lib/format'
 
 const [featured, locations] = await Promise.all([
   safe(getListings({ featured: '1', limit: '4' }), []),
@@ -22,12 +26,20 @@ const [featured, locations] = await Promise.all([
 
 const site = await getSite()
 const origin = Astro.url.origin
+// Ofis konumu ("enlem,boylam"): anahtarsız OpenStreetMap gömmesi, çevresinde ~600 m.
+const [lat, lng] = site.mapLocation ? site.mapLocation.split(',').map(Number) : []
+const hasMap = Number.isFinite(lat) && Number.isFinite(lng)
+const d = 0.005
+const mapSrc = hasMap ? `https://www.openstreetmap.org/export/embed.html?bbox=${lng - d}%2C${lat - d * 0.6}%2C${lng + d}%2C${lat + d * 0.6}&layer=mapnik&marker=${lat}%2C${lng}` : ''
+const mapLink = hasMap ? `https://www.google.com/maps/search/?api=1&query=${lat}%2C${lng}` : ''
+const hasContact = !!(site.phone || site.email || site.address || hasMap)
 // Arama motorları için: işletme ve site arama kutusu
 const jsonLd = [
   {
     '@context': 'https://schema.org', '@type': 'RealEstateAgent', '@id': `${origin}/#ofis`, name: site.companyTitle, url: origin, image: `${origin}/images/hero-1280.webp`,
     ...(site.phone ? { telephone: `+${site.phone}` } : {}), ...(site.email ? { email: site.email } : {}),
     ...(site.address ? { address: { '@type': 'PostalAddress', streetAddress: site.address, addressCountry: 'TR' } } : {}),
+    ...(hasMap ? { geo: { '@type': 'GeoCoordinates', latitude: lat, longitude: lng }, hasMap: mapLink } : {}),
   },
   {
     '@context': 'https://schema.org', '@type': 'WebSite', name: site.companyTitle, url: origin, inLanguage: 'tr',
@@ -125,4 +137,26 @@ const trust = [
       ))}
     </ul>
   </section>
+
+  {hasContact && (
+    <section id="iletisim" class="mx-auto max-w-[1200px] scroll-mt-24 px-5 pt-16 lg:px-8">
+      <span class="block h-0.5 w-10 bg-brand-500"></span>
+      <h2 class="mt-4 text-2xl font-bold tracking-tight sm:text-3xl">İletişim</h2>
+      <div class:list={['mt-6 grid overflow-hidden rounded-2xl border border-line bg-white', hasMap && 'md:grid-cols-[1.5fr_1fr]']}>
+        {hasMap && <iframe src={mapSrc} title={`${site.companyTitle} ofis konumu`} loading="lazy" referrerpolicy="no-referrer" class="h-72 w-full border-0 md:h-full md:min-h-80"></iframe>}
+        <div class="px-6 py-7">
+          <p class="text-lg font-semibold">{site.companyTitle}</p>
+          <ul class="mt-4 space-y-3.5 text-[15px]">
+            {site.address && <li class="flex items-start gap-3"><MapPin size={19} class="mt-0.5 shrink-0 text-brand-600" /><span>{site.address}</span></li>}
+            {site.phone && <li class="flex items-center gap-3"><Phone size={19} class="shrink-0 text-brand-600" /><a href={`tel:+${site.phone}`} class="font-semibold hover:text-brand-700">{formatPhone(site.phone)}</a></li>}
+            {site.email && <li class="flex items-center gap-3"><Mail size={19} class="shrink-0 text-brand-600" /><a href={`mailto:${site.email}`} class="break-all hover:text-brand-700">{site.email}</a></li>}
+          </ul>
+          <div class="mt-6 flex flex-wrap gap-2.5">
+            {site.phone && <a href={`https://wa.me/${site.phone}`} target="_blank" rel="noopener" class="inline-flex h-11 items-center justify-center rounded-lg bg-navy-900 px-5 text-sm font-semibold text-white transition-colors hover:bg-navy-800">WhatsApp'tan yazın</a>}
+            {hasMap && <a href={mapLink} target="_blank" rel="noopener" class="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-line px-4 text-sm font-semibold transition-colors hover:border-navy-700/40">Yol tarifi al<ExternalLink size={15} /></a>}
+          </div>
+        </div>
+      </div>
+    </section>
+  )}
 </Layout>

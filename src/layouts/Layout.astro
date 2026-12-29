@@ -38,6 +38,8 @@ const {
   ogType = 'website',
 } = Astro.props
 const site = await getSite()
+// Ana sayfada iletişim bölümü varsa #iletisim oraya gider; yoksa alt bilgideki iletişim sütununa.
+const homeContact = Astro.url.pathname === '/' && !!(site.phone || site.email || site.address || site.mapLocation)
 const origin = Astro.url.origin
 const canonicalUrl = origin + (canonical ?? Astro.url.pathname)
 const imageUrl = image.startsWith('http') ? image : origin + image
@@ -119,7 +121,7 @@ const nav = [
             <li><a href="/portfoyler?tip=gunluk" class="hover:text-brand-400">Günlük Kiralık</a></li>
           </ul>
         </div>
-        <div id="iletisim" class="scroll-mt-24">
+        <div id={homeContact ? undefined : 'iletisim'} class="scroll-mt-24">
           <h2 class="text-sm font-semibold uppercase tracking-widest text-white">İletişim</h2>
           <ul class="mt-4 space-y-3 text-sm">
             {site.phone && <li class="flex items-center gap-2.5"><Phone size={16} class="shrink-0 text-brand-400" /><a href={`tel:+${site.phone}`} class="hover:text-brand-400">{formatPhone(site.phone)}</a></li>}
