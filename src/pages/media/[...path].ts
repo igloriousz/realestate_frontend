@@ -5,5 +5,7 @@ import { send } from '../../lib/api'
 export const GET: APIRoute = async ({ params }) => {
   const res = await send(`/media/${params.path}`)
   if (!res.ok) return new Response(null, { status: 404 })
-  return new Response(res.body, { headers: { 'Content-Type': 'image/webp', 'Cache-Control': 'public, max-age=31536000, immutable' } })
+  // Tür backend'den gelir: çoğu WebP, iPhone'dan yüklenenler JPEG olabilir.
+  const type = res.headers.get('content-type') === 'image/jpeg' ? 'image/jpeg' : 'image/webp'
+  return new Response(res.body, { headers: { 'Content-Type': type, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' } })
 }

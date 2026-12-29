@@ -528,7 +528,8 @@ const eventText = (e: NonNullable<ListingDetail['events']>[number]) =>
         ctx.fillStyle = `rgba(255, 255, 255, ${OPACITY})`
         ctx.fillText(text, w / 2, y)
       })
-      return new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.82))
+      // iPhone/Safari tuvalden WebP üretemez (PNG döner); o durumda JPEG gönderilir.
+      return new Promise((resolve) => canvas.toBlob((blob) => (blob && blob.type === 'image/webp' ? resolve(blob) : canvas.toBlob(resolve, 'image/jpeg', 0.85)), 'image/webp', 0.82))
     }
 
     root.querySelector('[data-photo-input]').addEventListener('change', async (e) => {

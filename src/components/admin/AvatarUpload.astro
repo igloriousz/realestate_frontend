@@ -35,7 +35,8 @@ const { userId, photo } = Astro.props
         const ctx = canvas.getContext('2d')
         ctx.imageSmoothingQuality = 'high'
         ctx.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 320, 320)
-        const blob = await new Promise((r) => canvas.toBlob(r, 'image/webp', 0.85))
+        // iPhone/Safari tuvalden WebP üretemez (PNG döner); o durumda JPEG gönderilir.
+        const blob = await new Promise((r) => canvas.toBlob((b) => (b && b.type === 'image/webp' ? r(b) : canvas.toBlob(r, 'image/jpeg', 0.88)), 'image/webp', 0.85))
         const body = new FormData()
         body.append('photo', blob, 'photo.webp')
         const res = await fetch(`/yonetim/api/personel/${root.dataset.user}/foto`, { method: 'POST', body })
