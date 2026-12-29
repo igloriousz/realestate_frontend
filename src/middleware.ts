@@ -4,6 +4,12 @@ import { SESSION_COOKIE, adminApi, type AdminUser } from './lib/admin'
 /** /yonetim altındaki her şey oturum ister (giriş sayfası hariç). Yetki kontrolünün aslı backend'dedir; burası yalnızca kapıdır. */
 export const onRequest = defineMiddleware(async (ctx, next) => {
   const path = ctx.url.pathname
+  // Site tek adreste yaşar: www'li istekler kalıcı olarak www'siz adrese yönlenir (arama motorunda çift içerik olmasın).
+  if (ctx.url.hostname.startsWith('www.')) {
+    const to = new URL(ctx.url)
+    to.hostname = to.hostname.slice(4)
+    return Response.redirect(to.toString(), 301)
+  }
   if (!path.startsWith('/yonetim')) return next()
 
   const guard = async () => {
