@@ -7,6 +7,8 @@ export type Listing = {
   id: number
   slug: string
   title: string
+  /** İsteğe bağlı çeviriler; boş dilde Türkçe başlık ve açıklama kullanılır. */
+  translations?: Record<string, { title?: string; description?: string }>
   listingType: ListingType
   category: Category
   city: string

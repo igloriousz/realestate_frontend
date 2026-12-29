@@ -64,7 +64,7 @@ const btn = 'inline-flex h-10 cursor-pointer items-center justify-center rounded
       element: root.querySelector<HTMLElement>('[data-editor]')!,
       extensions: [StarterKit.configure({ blockquote: false, codeBlock: false, code: false, horizontalRule: false, strike: false, link: false, underline: false, heading: { levels: [3] } })],
       content: richToHtml(field.value),
-      editorProps: { attributes: { class: 'rich min-h-44 px-3 py-2.5 text-[15px] leading-relaxed outline-none', 'aria-label': 'Açıklama', 'data-placeholder': root.dataset.placeholder ?? '' } },
+      editorProps: { attributes: { class: 'rich min-h-44 px-3 py-2.5 text-[15px] leading-relaxed outline-none', 'aria-label': 'Açıklama', dir: 'auto', 'data-placeholder': root.dataset.placeholder ?? '' } },
     })
     field.hidden = true
     const sync = () => {

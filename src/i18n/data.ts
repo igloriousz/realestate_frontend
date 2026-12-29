@@ -49,8 +49,8 @@ const V: Record<string, Tr> = {
   'Ana yola cephe': { en: 'Main road frontage', de: 'An der Hauptstraße', ar: 'واجهة على الشارع الرئيسي', ru: 'Фасад на главную дорогу' },
   'Köşe parsel': { en: 'Corner plot', de: 'Eckgrundstück', ar: 'قطعة زاوية', ru: 'Угловой участок' },
   // Durum
-  'Tapusu hazır': { en: 'Title deed ready', de: 'Grundbucheintrag (Tapu) vorhanden', ar: 'سند الملكية جاهز', ru: 'ТАПУ готово' },
-  'İskanlı': { en: 'Occupancy permit', de: 'Mit Nutzungsgenehmigung', ar: 'حاصل على رخصة السكن', ru: 'С разрешением на проживание (искан)' },
+  'Tapusu hazır': { en: 'Title deed ready', de: 'Grundbucheintrag (Tapu) vorhanden', ar: 'الطابو جاهز', ru: 'Тапу готово' },
+  'İskanlı': { en: 'Occupancy permit', de: 'Mit Nutzungsgenehmigung', ar: 'حاصل على الإسكان', ru: 'Искан получен' },
   'Boş': { en: 'Vacant', de: 'Leerstehend', ar: 'شاغر', ru: 'Свободна' },
   'Takasa uygun': { en: 'Open to exchange', de: 'Tausch möglich', ar: 'قابل للمقايضة', ru: 'Возможен обмен' },
   'Yatırımlık': { en: 'Investment property', de: 'Kapitalanlage', ar: 'مناسب للاستثمار', ru: 'Для инвестиций' },
@@ -67,7 +67,7 @@ const V: Record<string, Tr> = {
   'Köşe Parsel': { en: 'Corner Plot', de: 'Eckgrundstück', ar: 'قطعة زاوية', ru: 'Угловой участок' },
   'Cadde Üzeri': { en: 'On the Main Street', de: 'An der Hauptstraße', ar: 'على الشارع الرئيسي', ru: 'На главной улице' },
   'Eşyalı': { en: 'Furnished', de: 'Möbliert', ar: 'مفروش', ru: 'С мебелью' },
-  'Site İçinde': { en: 'In a Gated Complex', de: 'In Wohnanlage', ar: 'ضمن مجمّع سكني', ru: 'В жилом комплексе' },
+  'Site İçinde': { en: 'In a Gated Complex', de: 'In Wohnanlage', ar: 'ضمن مجمع سكني', ru: 'В комплексе' },
   'Villa': { en: 'Villa', de: 'Villa', ar: 'فيلا', ru: 'Вилла' },
   'Ofis': { en: 'Office', de: 'Büro', ar: 'مكتب', ru: 'Офис' },
   // Isıtma

@@ -12,6 +12,7 @@ const { listing: l, eager = false } = Astro.props
 const small = l.image.replace(/\.webp$/, '-480.webp')
 const i = useI18n(Astro.locals.lang)
 const { t } = i
+const title = i.listing(l).title
 ---
 <article data-card={l.slug} class="group relative flex flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-[0_1px_2px_rgb(16_24_40/0.04)] transition-shadow hover:shadow-[0_12px_32px_-8px_rgb(16_24_40/0.18)]">
   <div class="relative aspect-[8/5] overflow-hidden bg-surface">
@@ -19,7 +20,7 @@ const { t } = i
       src={small}
       srcset={`${small} 480w, ${l.image} 800w`}
       sizes="(min-width: 1024px) 280px, (min-width: 640px) 50vw, 100vw"
-      width="800" height="500" alt={l.title}
+      width="800" height="500" alt={title}
       loading={eager ? 'eager' : 'lazy'} decoding="async"
       class="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
     />
@@ -32,7 +33,7 @@ const { t } = i
   </div>
   <div class="flex flex-1 flex-col px-4 pb-4 pt-3.5">
     <h3 class="text-[15px] font-semibold leading-snug">
-      <a href={i.href(`/portfoy/${l.slug}`)} class="after:absolute after:inset-0">{l.title}</a>
+      <a href={i.href(`/portfoy/${l.slug}`)} class="after:absolute after:inset-0">{title}</a>
     </h3>
     <p class="mt-1.5 flex items-center gap-1.5 text-[13px] text-muted">
       <MapPin size={14} class="shrink-0 text-ink" />{l.city}, {l.district}

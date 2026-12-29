@@ -31,6 +31,11 @@ const yesNo = [
   ['balcony', 'Balkon'], ['elevator', 'Asansör'], ['parking', 'Otopark'],
   ['furnished', 'Eşyalı'], ['inSite', 'Site içerisinde'], ['creditEligible', 'Krediye uygun'],
 ]
+// Diğer dillerdeki başlık ve açıklama: kayıtta `translations` nesnesinde, gönderilmiş formda düz alanlarda (title_en …) gelir.
+const LANGS: [string, string, string][] = [['en', 'English', 'İngilizce'], ['de', 'Deutsch', 'Almanca'], ['ru', 'Русский', 'Rusça'], ['ar', 'العربية', 'Arapça']]
+const saved = (v.translations ?? {}) as Record<string, { title?: string; description?: string }>
+const tr = (lang: string, field: 'title' | 'description') => (v[`${field}_${lang}`] !== undefined ? s(`${field}_${lang}`) : (saved[lang]?.[field] ?? ''))
+const filled = LANGS.filter(([lang]) => tr(lang, 'title') || tr(lang, 'description')).map(([lang]) => lang)
 const group = `${ui.card} p-4 sm:p-6`
 const step = 'mr-2.5 inline-flex h-7 w-7 items-center justify-center rounded-full bg-navy-900 text-sm font-bold text-white'
 const badge = 'ml-2 rounded-full bg-surface px-2.5 py-0.5 align-middle text-xs font-medium text-muted'
@@ -79,6 +84,36 @@ const grid = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3'
       </div>
     </div>
   </fieldset>
+
+  <details class={group} data-translations open={filled.length > 0}>
+    <summary class="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 text-base font-semibold [&::-webkit-details-marker]:hidden">
+      <span>Diğer dillerde başlık ve açıklama</span>
+      <span class={badge}>{filled.length > 0 ? `${filled.length} dilde girildi` : 'İsteğe bağlı · açmak için dokunun'}</span>
+    </summary>
+    <p class="mt-3 text-sm text-muted">
+      Yabancı ziyaretçiler ilanı kendi dilinde görsün ve Google'da o dilde çıksın diye başlık ve açıklamayı çevirebilirsiniz.
+      Boş bıraktığınız dilde Türkçesi gösterilir. Fiyat, oda sayısı ve özellikler kendiliğinden çevrilir; onları yeniden yazmanız gerekmez.
+    </p>
+    <div class="mt-4 flex flex-wrap gap-2" role="tablist">
+      {LANGS.map(([lang, native, turkish], k) => (
+        <button type="button" role="tab" data-tr-tab={lang} aria-selected={k === 0 ? 'true' : 'false'} class="cursor-pointer rounded-full border border-line bg-white px-4 py-2 text-sm font-medium transition-colors hover:border-navy-700/40 aria-selected:border-navy-900 aria-selected:bg-navy-900 aria-selected:font-semibold aria-selected:text-white">
+          {turkish}{filled.includes(lang) && <span class="ms-1.5">✓</span>}
+        </button>
+      ))}
+    </div>
+    {LANGS.map(([lang, native, turkish], k) => (
+      <div data-tr-panel={lang} hidden={k !== 0} class="mt-4 space-y-4">
+        <div>
+          <label for={`title_${lang}`} class={ui.label}>Başlık ({turkish})</label>
+          <input id={`title_${lang}`} name={`title_${lang}`} maxlength="120" value={tr(lang, 'title')} lang={lang} dir="auto" placeholder={`${native} · ${s('title') || 'ilan başlığı'}`} class={ui.input} />
+        </div>
+        <div>
+          <p class={ui.label}>Açıklama ({turkish})</p>
+          <RichEditor name={`description_${lang}`} value={tr(lang, 'description')} placeholder={`Açıklamanın ${turkish} hali. Boş bırakırsanız Türkçesi gösterilir.`} />
+        </div>
+      </div>
+    ))}
+  </details>
 
   <fieldset class={group}>
     <legend class={legend}><span class={step}>2</span>Konum</legend>
@@ -359,6 +394,16 @@ const grid = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3'
     box.querySelector('button').addEventListener('click', run)
     input.addEventListener('paste', () => setTimeout(run))
     input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); run() } })
+  }
+  // Çeviri bölümü: dil sekmeleri.
+  {
+    const box = document.querySelector('[data-translations]')
+    box.addEventListener('click', (e) => {
+      const tab = e.target.closest('[data-tr-tab]')
+      if (!tab) return
+      for (const t of box.querySelectorAll('[data-tr-tab]')) t.setAttribute('aria-selected', String(t === tab))
+      for (const p of box.querySelectorAll('[data-tr-panel]')) p.hidden = p.dataset.trPanel !== tab.dataset.trTab
+    })
   }
   // Bulunduğu kat seçimi, sitedeki kat filtresinin kullandığı numarayı da doldurur.
   {

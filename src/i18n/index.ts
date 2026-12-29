@@ -48,6 +48,11 @@ export function useI18n(locale: Locale = DEFAULT_LOCALE) {
     date: (iso: string) => new Date(iso).toLocaleDateString(INTL[locale], { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Istanbul' }),
     /** Hazır özellik, etiket, ısıtma ve kat adlarının çevirisi. */
     value: (v: string | null | undefined) => translateValue(locale, v),
+    /** İlanın bu dildeki başlığı ve açıklaması; çevirisi girilmemişse Türkçesi. */
+    listing: <T extends { title: string; description?: string; translations?: Record<string, { title?: string; description?: string }> }>(l: T) => {
+      const tr = locale === DEFAULT_LOCALE ? undefined : l.translations?.[locale]
+      return { title: tr?.title || l.title, description: tr?.description || l.description || '', titleTranslated: !!tr?.title, descriptionTranslated: !!tr?.description }
+    },
     /** Oda seçeneği: yalnızca stüdyonun adı çevrilir. */
     rooms: (v: string) => (v === '1+0' ? t.filter.studio : v),
   }
