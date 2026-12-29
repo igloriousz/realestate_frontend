@@ -44,6 +44,7 @@ const grid = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3'
   <div class="rounded-xl border border-sky-200 bg-sky-50 px-4 py-3.5 text-sm leading-relaxed text-sky-950">
     <strong>Nasıl doldurulur?</strong> 1, 2 ve 3. bölümler sitede ziyaretçinin gördüğü bilgilerdir. 4 ve 5. bölümler yalnızca ofiste görünür ve portföyü yayına almak için gerekir.
     Hepsini bir kerede doldurmak zorunda değilsiniz: en alttaki düğmeyle kaydedin, sonra kaldığınız yerden devam edin.
+    {!v.id && <strong class="mt-1 block">Fotoğraflar, bu sayfayı kaydettikten sonra açılan ekranda eklenir.</strong>}
   </div>
 
   <fieldset class={group}>

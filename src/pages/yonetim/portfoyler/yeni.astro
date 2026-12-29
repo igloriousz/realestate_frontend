@@ -21,6 +21,14 @@ const [staff, owners, settings] = await Promise.all([
 ])
 ---
 <AdminLayout title="Yeni portföy" error={error}>
-  <p class="mb-5 max-w-2xl text-sm text-muted">Portföy taslak olarak kaydedilir. Fotoğrafları kaydettikten sonraki ekranda eklersiniz; yayın kontrol listesi tamamlanınca onaya gönderebilirsiniz.</p>
-  <ListingForm values={values} staff={staff?.ok ? staff.data.items : undefined} owners={owners.ok ? owners.data.items : []} defaultCommission={settings.ok ? settings.data.settings.defaultCommission : '2'} submitLabel="Taslak olarak kaydet" />
+  <!-- Adımlar: fotoğrafların kayıttan sonra eklendiği baştan belli olsun -->
+  <ol class="mb-5 grid gap-2 sm:grid-cols-3">
+    {[['1', 'Bilgileri girin', 'Şu an buradasınız', true], ['2', 'Fotoğrafları ekleyin', 'Kaydedince açılır', false], ['3', 'Yayına alın', 'Eksikler tamamlanınca', false]].map(([n, title, text, on]) => (
+      <li class:list={['flex items-center gap-3 rounded-xl border px-4 py-3', on ? 'border-navy-900 bg-navy-900 text-white' : 'border-line bg-white text-muted']}>
+        <span class:list={['grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold', on ? 'bg-white/15' : 'bg-surface']}>{n}</span>
+        <span><span class:list={['block text-[15px] font-semibold', !on && 'text-ink']}>{title}</span><span class="block text-[13px] opacity-80">{text}</span></span>
+      </li>
+    ))}
+  </ol>
+  <ListingForm values={values} staff={staff?.ok ? staff.data.items : undefined} owners={owners.ok ? owners.data.items : []} defaultCommission={settings.ok ? settings.data.settings.defaultCommission : '2'} submitLabel="Kaydet ve fotoğraflara geç" />
 </AdminLayout>

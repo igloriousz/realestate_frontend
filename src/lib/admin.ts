@@ -100,7 +100,7 @@ export const ui = {
 /** Yönlendirmeyle taşınan kısa bildirimler (?m=...). */
 export const FLASH: Record<string, string> = {
   kaydedildi: 'Değişiklikler kaydedildi.',
-  olusturuldu: 'Portföy taslak olarak oluşturuldu. Fotoğrafları ekleyip onaya gönderebilirsiniz.',
+  olusturuldu: 'Portföy kaydedildi. Şimdi aşağıdaki "Fotoğraf ekle" düğmesiyle fotoğrafları yükleyin.',
   asama: 'Portföyün aşaması güncellendi.',
   silindi: 'Taslak silindi.',
   personel: 'Kişi kaydedildi.',
