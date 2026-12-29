@@ -1,0 +1,27 @@
+---
+import Layout from '../layouts/Layout.astro'
+import { getSite } from '../lib/api'
+
+const site = await getSite()
+---
+<Layout title="Kişisel Verilerin Korunması" description="NewLife Emlak kişisel verilerin işlenmesine ilişkin aydınlatma metni.">
+  <article class="mx-auto max-w-3xl px-5 pt-10 text-[15px] leading-relaxed lg:px-8">
+    <span class="block h-0.5 w-10 bg-brand-500"></span>
+    <h1 class="mt-4 text-3xl font-semibold tracking-tight">Kişisel Verilerin İşlenmesine İlişkin Aydınlatma Metni</h1>
+    <p class="mt-6">
+      Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu kapsamında, sitemizdeki "Bilgi Al" formu aracılığıyla paylaştığınız kişisel verilerin
+      veri sorumlusu sıfatıyla {site.companyTitle} tarafından nasıl işlendiğini açıklar.
+    </p>
+    <h2 class="mt-8 text-xl font-semibold">İşlenen veriler ve amaç</h2>
+    <p class="mt-2">Formda yazdığınız ad soyad ve telefon numarası, ilgilendiğiniz portföy hakkında sizi bilgilendirmek ve talebinizi takip etmek amacıyla işlenir.</p>
+    <h2 class="mt-8 text-xl font-semibold">Verilere kimler erişir</h2>
+    <p class="mt-2">Talebiniz yalnızca ilgili portföyün danışmanı ve ofis yöneticisi tarafından görülür. Verileriniz pazarlama amacıyla üçüncü kişilerle paylaşılmaz.</p>
+    <h2 class="mt-8 text-xl font-semibold">Saklama süresi</h2>
+    <p class="mt-2">Sonuçlanmayan taleplere ait ad soyad ve telefon bilgisi, talebin kapanmasından 180 gün sonra sistemden silinir.</p>
+    <h2 class="mt-8 text-xl font-semibold">Haklarınız</h2>
+    <p class="mt-2">
+      Kanun'un 11. maddesi uyarınca verilerinizin işlenip işlenmediğini öğrenme, düzeltilmesini ya da silinmesini isteme haklarına sahipsiniz.
+      Başvurularınızı {site.email ? <a href={`mailto:${site.email}`} class="font-semibold underline underline-offset-2">{site.email}</a> : 'ofisimizin iletişim adresi'} üzerinden iletebilirsiniz.
+    </p>
+  </article>
+</Layout>

@@ -1,0 +1,72 @@
+---
+import ArrowLeft from '@lucide/astro/icons/arrow-left'
+import AdminLayout from '../../../layouts/AdminLayout.astro'
+import AvatarUpload from '../../../components/admin/AvatarUpload.astro'
+import { ROLE_LABEL, adminApi, ui, type AdminUser } from '../../../lib/admin'
+
+const { user, token } = Astro.locals
+if (user!.role !== 'superadmin') return Astro.redirect('/yonetim')
+const id = Number(Astro.params.id)
+
+let error: string | null = null
+let posted: Record<string, unknown> | null = null
+if (Astro.request.method === 'POST') {
+  posted = Object.fromEntries(await Astro.request.formData())
+  const r = await adminApi(token, `/users/${id}`, { method: 'PUT', json: { ...posted, active: posted.active === 'on' } })
+  if (r.ok) return Astro.redirect(`/yonetim/personel/${id}?m=personel`, 303)
+  error = r.error
+  Astro.response.status = 400
+}
+const list = await adminApi<{ items: AdminUser[] }>(token, '/users')
+const u = list.ok ? list.data.items.find((x) => x.id === id) : undefined
+if (!u) Astro.response.status = 404
+const s = (k: keyof AdminUser) => String((posted ? posted[k] : u?.[k]) ?? '')
+const isSelf = u?.id === user!.id
+---
+<AdminLayout title={u ? u.name : 'Personel bulunamadı'} error={error ?? (list.ok ? null : list.error)}>
+  <a href="/yonetim/personel" class="inline-flex items-center gap-2 text-sm font-medium text-muted hover:text-ink"><ArrowLeft size={16} />Personel</a>
+  {u && (
+    <div class={`${ui.card} mt-4 max-w-3xl p-4 sm:p-6`}>
+      <AvatarUpload userId={u.id} photo={u.photo} />
+      <form method="post" class="mt-6 grid gap-4 sm:grid-cols-2">
+        <div>
+          <label for="name" class={ui.label}>Ad soyad</label>
+          <input id="name" name="name" required minlength="2" maxlength="80" value={s('name')} class={ui.input} />
+        </div>
+        <div>
+          <label for="title" class={ui.label}>Unvan</label>
+          <input id="title" name="title" maxlength="60" value={s('title')} class={ui.input} />
+        </div>
+        <div>
+          <label for="phone" class={ui.label}>Telefon</label>
+          <input id="phone" name="phone" inputmode="tel" value={s('phone')} placeholder="905551234567" class={ui.input} />
+        </div>
+        <div>
+          <label for="email" class={ui.label}>E-posta (giriş için)</label>
+          <input id="email" name="email" type="text" inputmode="email" autocomplete="off" value={s('email')} class={ui.input} />
+        </div>
+        <div>
+          <label for="role" class={ui.label}>Rol</label>
+          <select id="role" name="role" class={ui.input} disabled={isSelf}>
+            {Object.entries(ROLE_LABEL).map(([val, label]) => <option value={val} selected={s('role') === val}>{label}</option>)}
+          </select>
+          {isSelf && <input type="hidden" name="role" value={u.role} />}
+        </div>
+        <div>
+          <label for="password" class={ui.label}>Yeni şifre</label>
+          <input id="password" name="password" type="password" minlength="8" autocomplete="new-password" placeholder="Değiştirmeyecekseniz boş bırakın" class={ui.input} />
+          <p class={ui.hint}>{u.canLogin ? 'Yazılırsa personelin açık oturumları kapanır.' : 'Bu personelin giriş bilgisi yok; e-posta ve şifre verince panele girebilir.'}</p>
+        </div>
+        <label class="flex items-center gap-3 rounded-lg border border-line px-3.5 py-3 text-sm font-medium sm:col-span-2">
+          <input type="checkbox" name="active" checked={posted ? posted.active === 'on' : u.active} disabled={isSelf} class="h-4 w-4 accent-navy-900" />
+          <span>Aktif<span class="block text-xs font-normal text-muted">Pasif personel giriş yapamaz ve sitede portföy sorumlusu olarak gösterilmez; portföyleri sizde görünmeye devam eder.</span></span>
+          {isSelf && <input type="hidden" name="active" value="on" />}
+        </label>
+        <div class="flex flex-wrap items-center gap-3 sm:col-span-2">
+          <button type="submit" class={ui.btn}>Kaydet</button>
+          <a href={`/yonetim/portfoyler?danisman=${u.id}`} class={ui.btnGhost}>Portföylerini gör ({u.listingCount})</a>
+        </div>
+      </form>
+    </div>
+  )}
+</AdminLayout>

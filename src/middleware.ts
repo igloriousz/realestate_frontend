@@ -1,0 +1,29 @@
+import { defineMiddleware } from 'astro:middleware'
+import { SESSION_COOKIE, adminApi, type AdminUser } from './lib/admin'
+
+/** /yonetim altındaki her şey oturum ister (giriş sayfası hariç). Yetki kontrolünün aslı backend'dedir; burası yalnızca kapıdır. */
+export const onRequest = defineMiddleware(async (ctx, next) => {
+  const path = ctx.url.pathname
+  if (!path.startsWith('/yonetim')) return next()
+
+  const guard = async () => {
+    if (path === '/yonetim/giris') return next()
+    const isApi = path.startsWith('/yonetim/api/')
+    const deny = () => (isApi ? Response.json({ error: 'Oturum gerekli.' }, { status: 401 }) : ctx.redirect('/yonetim/giris'))
+    const token = ctx.cookies.get(SESSION_COOKIE)?.value
+    if (!token) return deny()
+    const me = await adminApi<{ user: AdminUser }>(token, '/me')
+    if (!me.ok) {
+      if (me.status === 401) ctx.cookies.delete(SESSION_COOKIE, { path: '/yonetim' })
+      return me.status === 401 ? deny() : new Response('Yönetim sunucusuna ulaşılamadı. Biraz sonra tekrar deneyin.', { status: 502 })
+    }
+    ctx.locals.user = me.data.user
+    ctx.locals.token = token
+    return next()
+  }
+
+  const res = await guard()
+  res.headers.set('Cache-Control', 'no-store')
+  res.headers.set('X-Robots-Tag', 'noindex, nofollow')
+  return res
+})

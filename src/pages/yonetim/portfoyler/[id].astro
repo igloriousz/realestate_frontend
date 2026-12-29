@@ -1,0 +1,435 @@
+---
+import ArrowLeft from '@lucide/astro/icons/arrow-left'
+import ArrowRight from '@lucide/astro/icons/arrow-right'
+import CircleCheck from '@lucide/astro/icons/circle-check'
+import CircleX from '@lucide/astro/icons/circle-x'
+import ExternalLink from '@lucide/astro/icons/external-link'
+import Upload from '@lucide/astro/icons/upload'
+import Star from '@lucide/astro/icons/star'
+import Trash from '@lucide/astro/icons/trash'
+import AdminLayout from '../../../layouts/AdminLayout.astro'
+import ListingForm from '../../../components/admin/ListingForm.astro'
+import ShowingList from '../../../components/admin/ShowingList.astro'
+import FileText from '@lucide/astro/icons/file-text'
+import { STATUS_LABEL, STATUS_STYLE, adminApi, formatDateTime, formatDay, localToIso, todayTr, ui, type AdminUser, type ListingDetail, type Owner, type Settings, type Showing, type Status } from '../../../lib/admin'
+import { formatNumber, portfolioNo } from '../../../lib/format'
+
+const { user, token } = Astro.locals
+const id = Number(Astro.params.id)
+let error: string | null = null
+let posted: Record<string, unknown> | null = null
+
+if (Astro.request.method === 'POST') {
+  const form = Object.fromEntries(await Astro.request.formData())
+  const action = form._action
+  if (action === 'save') {
+    const r = await adminApi(token, `/listings/${id}`, { method: 'PUT', json: form })
+    if (r.ok) return Astro.redirect(`/yonetim/portfoyler/${id}?m=kaydedildi`, 303)
+    error = r.error
+    posted = form
+  } else if (action === 'status') {
+    // Kapanış alanları (satıldı/kiralandı) ve opsiyon tarihi de formla birlikte gider.
+    const r = await adminApi(token, `/listings/${id}/status`, { json: form })
+    if (r.ok) return Astro.redirect(`/yonetim/portfoyler/${id}?m=asama`, 303)
+    error = r.error
+  } else if (action === 'closing') {
+    const r = await adminApi(token, `/listings/${id}/closing`, { method: 'PUT', json: form })
+    if (r.ok) return Astro.redirect(`/yonetim/portfoyler/${id}?m=kapanis`, 303)
+    error = r.error
+  } else if (action === 'showing') {
+    const r = await adminApi(token, '/showings', { json: { ...form, listingId: id, shownAt: localToIso(form.shownAt) } })
+    if (r.ok) return Astro.redirect(`/yonetim/portfoyler/${id}?m=gosterim#gosterimler`, 303)
+    error = r.error
+  } else if (action === 'showing-delete') {
+    const r = await adminApi(token, `/showings/${Number(form.showingId)}`, { method: 'DELETE' })
+    if (r.ok) return Astro.redirect(`/yonetim/portfoyler/${id}?m=gosterimsil#gosterimler`, 303)
+    error = r.error
+  } else if (action === 'delete') {
+    const r = await adminApi(token, `/listings/${id}`, { method: 'DELETE' })
+    if (r.ok) return Astro.redirect('/yonetim/portfoyler?m=silindi', 303)
+    error = r.error
+  }
+  Astro.response.status = 400
+}
+
+const [showingsRes, detail, staff, owners, settingsRes] = await Promise.all([
+  adminApi<{ items: Showing[] }>(token, `/listings/${id}/showings`),
+  adminApi<ListingDetail>(token, `/listings/${id}`),
+  user!.role === 'superadmin' ? adminApi<{ items: AdminUser[] }>(token, '/users') : null,
+  adminApi<{ items: Owner[] }>(token, '/owners'),
+  adminApi<{ settings: Settings }>(token, '/settings'),
+])
+const settings = settingsRes.ok ? settingsRes.data.settings : null
+if (!detail.ok) Astro.response.status = detail.status
+const d = detail.ok ? detail.data : null
+const l = d?.listing
+const photos = l ? [l.image, ...l.images].filter(Boolean) : []
+const onSite = l && (['yayinda', 'opsiyonlu', 'satildi', 'kiralandi'] as Status[]).includes(l.status)
+const staffName = (v: string | null) => (staff?.ok && staff.data.items.find((u) => String(u.id) === v)?.name) || 'atanmamış'
+const when = formatDateTime
+const showings = showingsRes.ok ? showingsRes.data.items : []
+const isClosed = l?.status === 'satildi' || l?.status === 'kiralandi'
+/** Varsayılan hizmet bedeli: gerçekleşen bedel × oran. Formda öneri olarak gösterilir. */
+const suggestedCommission = l && l.commissionRate ? Math.round((l.price * l.commissionRate) / 100) : ''
+const eventText = (e: NonNullable<ListingDetail['events']>[number]) =>
+  e.type === 'olusturuldu' ? 'Portföy oluşturuldu'
+  : e.type === 'asama' ? `${STATUS_LABEL[e.fromValue as Status] ?? e.fromValue} → ${STATUS_LABEL[e.toValue as Status] ?? e.toValue}`
+  : e.type === 'fiyat' ? `Fiyat değişti: ₺${formatNumber(Number(e.fromValue))} → ₺${formatNumber(Number(e.toValue))}`
+  : e.type === 'devir' ? `Sorumlu değişti: ${staffName(e.fromValue)} → ${staffName(e.toValue)}`
+  : e.type
+---
+<AdminLayout title={l ? l.title : 'Portföy bulunamadı'} error={error ?? (detail.ok ? null : detail.error)}>
+  <a href="/yonetim/portfoyler" class="inline-flex items-center gap-2 text-sm font-medium text-muted hover:text-ink"><ArrowLeft size={16} />Portföyler</a>
+
+  {d && l && (
+    <div class="mt-4 grid gap-5 xl:grid-cols-[1fr_340px] xl:items-start">
+      <div class="min-w-0 space-y-5 xl:order-1">
+        <section id="fotograflar" class={`${ui.card} scroll-mt-4 p-4 sm:p-6`} data-photos data-listing={l.id} data-watermark={settings?.watermarkText ?? 'NewLife Emlak'} data-opacity={settings?.watermarkOpacity ?? '40'}>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <h2 class="text-base font-semibold">Fotoğraflar <span class="font-normal text-muted">({photos.length})</span></h2>
+            <label class={`${ui.btnGhost} cursor-pointer`}>
+              <Upload size={16} />Fotoğraf ekle
+              <input type="file" accept="image/jpeg,image/png,image/webp" multiple class="sr-only" data-photo-input />
+            </label>
+          </div>
+          <p class={ui.hint}>İlk fotoğraf kapaktır. Yüklenen her fotoğrafın ortasına silik "{settings?.watermarkText ?? 'NewLife Emlak'}" filigranı basılır; filigransız orijinali yalnızca arşivde saklanır.</p>
+          <p data-photo-status role="status" class="mt-3 hidden rounded-lg bg-surface px-4 py-2.5 text-sm"></p>
+          {photos.length > 0 ? (
+            <ul class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+              {photos.map((src, i) => (
+                <li class="overflow-hidden rounded-lg border border-line bg-white" data-photo={src}>
+                  <div class="relative">
+                    <img src={src.replace(/\.webp$/, '-480.webp')} alt={`Fotoğraf ${i + 1}`} width="480" height="300" loading="lazy" class="aspect-[8/5] w-full bg-surface object-cover" />
+                    {i === 0 && <span class="absolute left-1.5 top-1.5 rounded-full bg-navy-900 px-2 py-0.5 text-[11px] font-semibold text-white">Kapak</span>}
+                  </div>
+                  <div class="flex items-center justify-between gap-1 px-1.5 py-1.5">
+                    <div class="flex">
+                      <button type="button" data-move="-1" disabled={i === 0} class="grid h-8 w-8 place-items-center rounded-md hover:bg-surface disabled:opacity-30" aria-label="Öne al"><ArrowLeft size={15} /></button>
+                      <button type="button" data-move="1" disabled={i === photos.length - 1} class="grid h-8 w-8 place-items-center rounded-md hover:bg-surface disabled:opacity-30" aria-label="Arkaya al"><ArrowRight size={15} /></button>
+                      <button type="button" data-cover disabled={i === 0} class="grid h-8 w-8 place-items-center rounded-md hover:bg-surface disabled:opacity-30" aria-label="Kapak yap" title="Kapak yap"><Star size={15} /></button>
+                    </div>
+                    <button type="button" data-remove class="grid h-8 w-8 place-items-center rounded-md text-red-700 hover:bg-red-50" aria-label="Fotoğrafı sil" title="Sil"><Trash size={15} /></button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p class="mt-4 rounded-lg border border-dashed border-line px-4 py-10 text-center text-sm text-muted">Henüz fotoğraf yok. "Fotoğraf ekle" ile birden çok fotoğraf seçebilirsiniz.</p>
+          )}
+        </section>
+
+        <section id="gosterimler" class={`${ui.card} scroll-mt-4 p-4 sm:p-6`}>
+          <h2 class="text-base font-semibold">Gösterimler <span class="font-normal text-muted">({showings.length})</span></h2>
+          <ShowingList showings={showings} />
+          <details class="mt-4 rounded-lg border border-line">
+            <summary class="cursor-pointer list-none px-3.5 py-2.5 text-sm font-semibold [&::-webkit-details-marker]:hidden">+ Gösterim kaydet</summary>
+            <form method="post" class="grid gap-3 px-3.5 pb-3.5 sm:grid-cols-2">
+              <input type="hidden" name="_action" value="showing" />
+              <div>
+                <label for="sh-name" class={ui.label}>Müşteri adı</label>
+                <input id="sh-name" name="customerName" required minlength="2" maxlength="80" class={ui.input} />
+                <p class={ui.hint}>Kayıtlı bir talep içinse gösterimi Talepler ekranından ekleyin; talebin geçmişine de işlenir.</p>
+              </div>
+              <div>
+                <label for="sh-at" class={ui.label}>Tarih ve saat</label>
+                <input id="sh-at" name="shownAt" type="datetime-local" required class={ui.input} />
+              </div>
+              <div class="sm:col-span-2">
+                <label for="sh-result" class={ui.label}>Sonuç notu</label>
+                <textarea id="sh-result" name="result" rows="2" maxlength="1000" placeholder="Beğendi mi, itirazı ne, teklif verdi mi…" class={ui.textarea}></textarea>
+              </div>
+              <div class="sm:col-span-2"><button type="submit" class={ui.btn}>Gösterimi kaydet</button></div>
+            </form>
+          </details>
+        </section>
+
+        <ListingForm values={posted ?? l} staff={staff?.ok ? staff.data.items : undefined} owners={owners.ok ? owners.data.items : []} defaultCommission={settings?.defaultCommission ?? '2'} submitLabel="Değişiklikleri kaydet" />
+      </div>
+
+      <aside class="space-y-5 xl:order-2 xl:sticky xl:top-5 xl:max-h-[calc(100vh-2.5rem)] xl:overflow-y-auto xl:pr-1">
+        <section class={`${ui.card} p-4 sm:p-5`}>
+          <div class="flex items-center justify-between gap-3">
+            <span class:list={['rounded-full px-3 py-1 text-sm font-semibold', STATUS_STYLE[l.status]]}>{d.statusLabel}</span>
+            <span class="text-xs text-muted">{portfolioNo(l.id)}</span>
+          </div>
+          {onSite && <a href={`/portfoy/${l.slug}`} target="_blank" rel="noopener" class="mt-3 inline-flex items-center gap-1.5 text-sm font-medium text-brand-700 hover:underline">Sitede gör<ExternalLink size={14} /></a>}
+
+          <h2 class="mt-5 text-sm font-semibold">Yayın kontrol listesi</h2>
+          <ul class="mt-2 space-y-1.5 text-sm">
+            {d.checklist.map((c) => (
+              <li class="flex items-start gap-2">
+                {c.ok ? <CircleCheck size={17} class="mt-px shrink-0 text-emerald-600" /> : <CircleX size={17} class="mt-px shrink-0 text-red-600" />}
+                <span class:list={[!c.ok && 'font-medium']}>{c.label}</span>
+              </li>
+            ))}
+          </ul>
+
+          {d.transitions.length > 0 && (
+            <div class="mt-5 space-y-2 border-t border-line pt-4">
+              <h2 class="text-sm font-semibold">Sıradaki adım</h2>
+              {d.transitions.map((t) =>
+                t.to === 'satildi' || t.to === 'kiralandi' ? (
+                  <details class="rounded-lg border border-line">
+                    <summary class="cursor-pointer list-none px-3.5 py-2.5 text-sm font-semibold [&::-webkit-details-marker]:hidden">{t.label}…</summary>
+                    <form method="post" class="space-y-2.5 px-3.5 pb-3.5">
+                      <input type="hidden" name="_action" value="status" />
+                      <input type="hidden" name="to" value={t.to} />
+                      <label class="block text-xs font-semibold">{t.to === 'satildi' ? 'Gerçekleşen satış bedeli (₺)' : 'Gerçekleşen kira bedeli (₺)'}
+                        <input name="closePrice" required inputmode="numeric" value={l.price || ''} class={`${ui.input} mt-1 font-normal`} />
+                      </label>
+                      <label class="block text-xs font-semibold">Tarih
+                        <input name="closeDate" type="date" value={todayTr()} class={`${ui.input} mt-1 font-normal`} />
+                      </label>
+                      <label class="block text-xs font-semibold">{t.to === 'satildi' ? 'Alıcı' : 'Kiracı'}
+                        <input name="closeBuyer" maxlength="80" class={`${ui.input} mt-1 font-normal`} />
+                      </label>
+                      <label class="block text-xs font-semibold">Alınan hizmet bedeli (₺)
+                        <input name="closeCommission" inputmode="numeric" value={suggestedCommission} class={`${ui.input} mt-1 font-normal`} />
+                      </label>
+                      {t.to === 'satildi' && (
+                        <label class="flex items-start gap-2.5 text-xs font-medium">
+                          <input type="checkbox" name="closeSecurePayment" class="mt-0.5 h-4 w-4 accent-navy-900" />Ödeme güvenli ödeme sistemi üzerinden yapıldı
+                        </label>
+                      )}
+                      <button type="submit" class={`${ui.btn} w-full`}>{t.label}</button>
+                      <p class={ui.hint}>İlan sitede 30 gün "{t.to === 'satildi' ? 'Satıldı' : 'Kiralandı'}" rozetiyle kalır.</p>
+                    </form>
+                  </details>
+                ) : t.needsNote ? (
+                  <details class="rounded-lg border border-line">
+                    <summary class="cursor-pointer list-none px-3.5 py-2.5 text-sm font-semibold [&::-webkit-details-marker]:hidden">{t.label}…</summary>
+                    <form method="post" class="space-y-2 px-3.5 pb-3.5">
+                      <input type="hidden" name="_action" value="status" />
+                      <input type="hidden" name="to" value={t.to} />
+                      <textarea name="note" required minlength="3" maxlength="500" rows="2" placeholder="Sebebini yazın" aria-label="Sebep" class={ui.textarea}></textarea>
+                      <button type="submit" class={`${ui.btn} w-full`}>{t.label}</button>
+                    </form>
+                  </details>
+                ) : (
+                  <form method="post" class:list={[t.to === 'opsiyonlu' && 'space-y-2 rounded-lg border border-line p-3']}>
+                    <input type="hidden" name="_action" value="status" />
+                    <input type="hidden" name="to" value={t.to} />
+                    {t.to === 'opsiyonlu' && (
+                      <label class="block text-xs font-semibold">Opsiyon bitiş tarihi (isteğe bağlı)
+                        <input type="date" name="until" class={`${ui.input} mt-1 font-normal`} />
+                      </label>
+                    )}
+                    <button type="submit" disabled={!!t.blocked} title={t.blocked ?? undefined} class={`${['yayinda', 'onay_bekliyor'].includes(t.to) ? ui.btn : ui.btnGhost} w-full`}>{t.label}</button>
+                  </form>
+                ),
+              )}
+              {d.transitions.some((t) => t.blocked) && <p class={ui.hint}>Yayına göndermek için kontrol listesindeki eksikleri tamamlayın.</p>}
+            </div>
+          )}
+
+          {isClosed && (
+            <div class="mt-5 border-t border-line pt-4" data-doc-box={`/yonetim/api/belge/kapanis/${l.id}`}>
+              <h2 class="text-sm font-semibold">Kapanış bilgileri</h2>
+              <dl class="mt-2 space-y-1.5 text-sm">
+                <div class="flex justify-between gap-3"><dt class="text-muted">Gerçekleşen bedel</dt><dd class="font-semibold">{l.closePrice ? `₺${formatNumber(l.closePrice)}` : '–'}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-muted">Tarih</dt><dd class="font-medium">{formatDay(l.closeDate) || '–'}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-muted">{l.status === 'satildi' ? 'Alıcı' : 'Kiracı'}</dt><dd class="font-medium">{l.closeBuyer || '–'}</dd></div>
+                <div class="flex justify-between gap-3"><dt class="text-muted">Hizmet bedeli</dt><dd class="font-medium">{l.closeCommission ? `₺${formatNumber(l.closeCommission)}` : '–'}</dd></div>
+                {l.status === 'satildi' && <div class="flex justify-between gap-3"><dt class="text-muted">Güvenli ödeme sistemi</dt><dd class="font-medium">{l.closeSecurePayment ? 'Kullanıldı' : 'İşaretlenmedi'}</dd></div>}
+              </dl>
+              <details class="mt-3 rounded-lg border border-line">
+                <summary class="cursor-pointer list-none px-3.5 py-2.5 text-sm font-semibold [&::-webkit-details-marker]:hidden">Kapanış bilgilerini düzelt</summary>
+                <form method="post" class="space-y-2.5 px-3.5 pb-3.5">
+                  <input type="hidden" name="_action" value="closing" />
+                  <label class="block text-xs font-semibold">Gerçekleşen bedel (₺)<input name="closePrice" required inputmode="numeric" value={l.closePrice ?? ''} class={`${ui.input} mt-1 font-normal`} /></label>
+                  <label class="block text-xs font-semibold">Tarih<input name="closeDate" type="date" value={l.closeDate ?? ''} class={`${ui.input} mt-1 font-normal`} /></label>
+                  <label class="block text-xs font-semibold">{l.status === 'satildi' ? 'Alıcı' : 'Kiracı'}<input name="closeBuyer" maxlength="80" value={l.closeBuyer} class={`${ui.input} mt-1 font-normal`} /></label>
+                  <label class="block text-xs font-semibold">Alınan hizmet bedeli (₺)<input name="closeCommission" inputmode="numeric" value={l.closeCommission ?? ''} class={`${ui.input} mt-1 font-normal`} /></label>
+                  {l.status === 'satildi' && <label class="flex items-start gap-2.5 text-xs font-medium"><input type="checkbox" name="closeSecurePayment" checked={!!l.closeSecurePayment} class="mt-0.5 h-4 w-4 accent-navy-900" />Ödeme güvenli ödeme sistemi üzerinden yapıldı</label>}
+                  <button type="submit" class={`${ui.btnGhost} w-full`}>Kaydet</button>
+                </form>
+              </details>
+              {l.closeDoc && <a href={`/yonetim/api/belge/kapanis/${l.id}`} target="_blank" rel="noopener" class={`${ui.btnGhost} mt-2 w-full`}><FileText size={16} />{l.status === 'satildi' ? 'Aracılık sözleşmesini aç' : 'Kira sözleşmesini aç'}</a>}
+              <label class={`${ui.btnGhost} mt-2 w-full cursor-pointer`}>
+                <Upload size={16} />{l.closeDoc ? 'Sözleşmeyi değiştir' : l.status === 'satildi' ? 'Aracılık sözleşmesini yükle' : 'Kira sözleşmesini yükle'}
+                <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" class="sr-only" />
+              </label>
+              <p class={ui.hint} data-doc-status>PDF ya da fotoğraf, en fazla 15 MB.</p>
+            </div>
+          )}
+
+          {l.status === 'opsiyonlu' && l.optionUntil && <p class="mt-3 text-sm">Opsiyon bitişi: <strong>{formatDay(l.optionUntil)}</strong></p>}
+
+          <div class="mt-5 border-t border-line pt-4" data-contract data-listing={l.id}>
+            <h2 class="text-sm font-semibold">Yetkilendirme sözleşmesi belgesi</h2>
+            {l.contractDoc ? (
+              <div class="mt-2 flex items-center gap-2">
+                <a href={`/yonetim/api/portfoy/${l.id}/sozlesme`} target="_blank" rel="noopener" class={`${ui.btnGhost} min-w-0 flex-1`}><FileText size={16} class="shrink-0" /><span class="truncate">Belgeyi aç</span></a>
+                <button type="button" data-contract-remove class={ui.btnDanger} aria-label="Belgeyi sil"><Trash size={16} /></button>
+              </div>
+            ) : (
+              <p class="mt-1 text-sm text-muted">Belge yüklenmedi.</p>
+            )}
+            <label class={`${ui.btnGhost} mt-2 w-full cursor-pointer`}>
+              <Upload size={16} />{l.contractDoc ? 'Yenisiyle değiştir' : 'İmzalı sözleşmeyi yükle'}
+              <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" class="sr-only" />
+            </label>
+            <p class={ui.hint} data-contract-status>PDF ya da fotoğraf, en fazla 15 MB. Yalnızca panelden açılır.</p>
+          </div>
+
+          {l.status === 'taslak' && !l.publishedAt && (
+            <form method="post" class="mt-4 border-t border-line pt-4" onsubmit="return confirm('Bu taslak ve fotoğrafları kalıcı olarak silinecek. Emin misiniz?')">
+              <input type="hidden" name="_action" value="delete" />
+              <button type="submit" class={`${ui.btnDanger} w-full`}><Trash size={16} />Taslağı sil</button>
+            </form>
+          )}
+        </section>
+
+        {d.events && d.events.length > 0 && (
+          <section class={`${ui.card} p-4 sm:p-5`}>
+            <h2 class="text-sm font-semibold">İşlem geçmişi</h2>
+            <ol class="mt-3 space-y-3 text-sm">
+              {d.events.map((e) => (
+                <li class="border-l-2 border-line pl-3">
+                  <p class="font-medium">{eventText(e)}</p>
+                  {e.note && <p class="mt-0.5 text-ink/80">"{e.note}"</p>}
+                  <p class="mt-0.5 text-xs text-muted">{e.userName ?? 'Silinmiş kullanıcı'} · {when(e.createdAt)}</p>
+                </li>
+              ))}
+            </ol>
+          </section>
+        )}
+      </aside>
+    </div>
+  )}
+</AdminLayout>
+
+<script is:inline>
+  // Kapanış sözleşmesi yükleme
+  for (const box of document.querySelectorAll('[data-doc-box]')) {
+    box.querySelector('input[type=file]').addEventListener('change', async (e) => {
+      const file = e.target.files[0]
+      if (!file) return
+      const status = box.querySelector('[data-doc-status]')
+      status.textContent = 'Yükleniyor…'
+      const body = new FormData()
+      body.append('file', file)
+      const res = await fetch(box.dataset.docBox, { method: 'POST', body }).catch(() => null)
+      if (res?.ok) return location.reload()
+      status.textContent = (res && (await res.json().catch(() => ({}))).error) || 'Belge yüklenemedi.'
+      status.classList.add('text-red-700')
+    })
+  }
+</script>
+
+<script is:inline>
+  // Sözleşme belgesi: yükle / sil
+  (() => {
+    const box = document.querySelector('[data-contract]')
+    if (!box) return
+    const api = `/yonetim/api/portfoy/${box.dataset.listing}/sozlesme`
+    const status = box.querySelector('[data-contract-status]')
+    const run = async (init) => {
+      status.textContent = 'İşleniyor…'
+      status.classList.remove('text-red-700')
+      const res = await fetch(api, init).catch(() => null)
+      if (res?.ok) return location.reload()
+      status.textContent = (res && (await res.json().catch(() => ({}))).error) || 'İşlem tamamlanamadı.'
+      status.classList.add('text-red-700')
+    }
+    box.querySelector('input[type=file]').addEventListener('change', (e) => {
+      const file = e.target.files[0]
+      if (!file) return
+      const body = new FormData()
+      body.append('file', file)
+      run({ method: 'POST', body })
+    })
+    box.querySelector('[data-contract-remove]')?.addEventListener('click', () => {
+      if (confirm('Sözleşme belgesi silinsin mi?')) run({ method: 'DELETE' })
+    })
+  })()
+</script>
+
+<script is:inline>
+  (() => {
+    const root = document.querySelector('[data-photos]')
+    if (!root) return
+    const api = `/yonetim/api/portfoy/${root.dataset.listing}/foto`
+    const status = root.querySelector('[data-photo-status]')
+    const say = (text, bad) => { status.textContent = text; status.classList.remove('hidden'); status.classList.toggle('text-red-700', !!bad) }
+    const done = () => { location.hash = 'fotograflar'; location.reload() }
+
+    // --- Filigran ---
+    const WATERMARK = root.dataset.watermark
+    const OPACITY = Number(root.dataset.opacity) / 100
+    const SIZES = { large: 1600, medium: 800, small: 480 }
+
+    /** Fotoğrafı en uzun kenarı `max` olacak şekilde küçültür, ortasına silik filigran basar, webp olarak döner. */
+    function render(bitmap, max) {
+      const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height))
+      const w = Math.round(bitmap.width * scale), h = Math.round(bitmap.height * scale)
+      const canvas = document.createElement('canvas')
+      canvas.width = w; canvas.height = h
+      const ctx = canvas.getContext('2d')
+      ctx.imageSmoothingQuality = 'high'
+      ctx.drawImage(bitmap, 0, 0, w, h)
+      // Yazı genişliği fotoğrafın yaklaşık %40'ı; açıkta da koyuda da okunsun diye beyaz yazı + koyu gölge.
+      ctx.font = `700 100px "Plus Jakarta Sans Variable", system-ui, sans-serif`
+      const size = (100 * w * 0.4) / ctx.measureText(WATERMARK).width
+      ctx.font = `700 ${size}px "Plus Jakarta Sans Variable", system-ui, sans-serif`
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'
+      // İnce koyu kontur, beyaz zeminde (gökyüzü, pencere) yazının kaybolmasını önler.
+      ctx.lineWidth = Math.max(1, size * 0.03); ctx.strokeStyle = `rgba(0, 0, 0, ${OPACITY * 0.4})`
+      ctx.strokeText(WATERMARK, w / 2, h / 2)
+      ctx.shadowColor = `rgba(0, 0, 0, ${OPACITY})`; ctx.shadowBlur = size * 0.1
+      ctx.fillStyle = `rgba(255, 255, 255, ${OPACITY})`
+      ctx.fillText(WATERMARK, w / 2, h / 2)
+      return new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.82))
+    }
+
+    root.querySelector('[data-photo-input]').addEventListener('change', async (e) => {
+      const files = [...e.target.files]
+      if (!files.length) return
+      await document.fonts.load('700 40px "Plus Jakarta Sans Variable"').catch(() => {})
+      let failed = 0
+      for (const [i, file] of files.entries()) {
+        say(`Yükleniyor: ${i + 1} / ${files.length}`)
+        try {
+          const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
+          const body = new FormData()
+          for (const [name, max] of Object.entries(SIZES)) body.append(name, await render(bitmap, max), `${name}.webp`)
+          body.append('original', file)
+          bitmap.close()
+          const res = await fetch(api, { method: 'POST', body })
+          if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Yüklenemedi')
+        } catch (err) {
+          failed++
+          say(`"${file.name}" yüklenemedi: ${err.message}`, true)
+        }
+      }
+      if (failed === files.length) return
+      if (failed) await new Promise((r) => setTimeout(r, 2500))
+      done()
+    })
+
+    // --- Sıralama, kapak, silme: yeni sıra gönderilir ---
+    const order = () => [...root.querySelectorAll('[data-photo]')].map((li) => li.dataset.photo)
+    async function save(photos) {
+      say('Kaydediliyor…')
+      const res = await fetch(api, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ photos }) })
+      if (res.ok) return done()
+      say((await res.json().catch(() => ({}))).error || 'Kaydedilemedi', true)
+    }
+    root.addEventListener('click', (e) => {
+      const btn = e.target.closest('button')
+      const li = e.target.closest('[data-photo]')
+      if (!btn || !li) return
+      const photos = order()
+      const i = photos.indexOf(li.dataset.photo)
+      if (btn.dataset.move) {
+        const j = i + Number(btn.dataset.move)
+        ;[photos[i], photos[j]] = [photos[j], photos[i]]
+        save(photos)
+      } else if ('cover' in btn.dataset) {
+        save([photos[i], ...photos.filter((_, k) => k !== i)])
+      } else if ('remove' in btn.dataset && confirm('Bu fotoğraf silinsin mi?')) {
+        save(photos.filter((_, k) => k !== i))
+      }
+    })
+  })()
+</script>

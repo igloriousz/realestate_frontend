@@ -1,0 +1,109 @@
+---
+import Plus from '@lucide/astro/icons/plus'
+import Search from '@lucide/astro/icons/search'
+import AdminLayout from '../../../layouts/AdminLayout.astro'
+import { LEAD_STATUS_LABEL, LEAD_STATUS_STYLE, adminApi, formatDate, formatDay, todayTr, ui, type AdminUser, type Lead, type LeadStatus } from '../../../lib/admin'
+
+const { user, token } = Astro.locals
+const isSuper = user!.role === 'superadmin'
+let error: string | null = null
+let v: Record<string, unknown> = {}
+if (Astro.request.method === 'POST') {
+  v = Object.fromEntries(await Astro.request.formData())
+  const r = await adminApi<{ lead: Lead }>(token, '/leads', { json: v })
+  if (r.ok) return Astro.redirect(`/yonetim/talepler/${r.data.lead.id}?m=talep`, 303)
+  error = r.error
+  Astro.response.status = 400
+}
+const sp = Astro.url.searchParams
+const q = sp.get('q') ?? ''
+const danisman = sp.get('danisman') ?? ''
+const [list, portfolios, staff] = await Promise.all([
+  adminApi<{ items: Lead[] }>(token, `/leads?${new URLSearchParams({ q, agent: danisman })}`),
+  adminApi<{ items: { id: number; title: string }[] }>(token, '/listings'),
+  isSuper ? adminApi<{ items: AdminUser[] }>(token, '/users') : null,
+])
+const items = list.ok ? list.data.items : []
+const columns = (Object.keys(LEAD_STATUS_LABEL) as LeadStatus[]).map((s) => ({ status: s, items: items.filter((l) => l.status === s) }))
+const today = todayTr()
+const s = (k: string) => String(v[k] ?? '')
+---
+<AdminLayout title="Talepler" error={error ?? (list.ok ? null : list.error)}>
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <form method="get" class="grid w-full gap-2 sm:flex sm:w-auto sm:flex-1 sm:flex-wrap sm:items-end">
+      <label class="relative sm:min-w-[180px] sm:max-w-xs sm:flex-1">
+        <span class="sr-only">Ara</span>
+        <Search size={16} class="pointer-events-none absolute left-3 top-3.5 text-muted" />
+        <input name="q" value={q} placeholder="Ad ya da telefon" class={`${ui.input} pl-9`} />
+      </label>
+      {staff?.ok && (
+        <select name="danisman" aria-label="Danışman" class={`${ui.input} sm:w-auto`}>
+          <option value="">Tüm danışmanlar</option>
+          {staff.data.items.map((u) => <option value={u.id} selected={danisman === String(u.id)}>{u.name}</option>)}
+        </select>
+      )}
+      <button type="submit" class={ui.btnGhost}>Filtrele</button>
+    </form>
+  </div>
+
+  <details class={`${ui.card} group mt-4`} open={!!error}>
+    <summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-3.5 text-sm font-semibold sm:px-5 [&::-webkit-details-marker]:hidden"><Plus size={17} />Elle talep ekle (telefonla ya da ofise gelen müşteri)</summary>
+    <form method="post" class="grid gap-4 border-t border-line p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-4">
+      <div>
+        <label for="name" class={ui.label}>Ad soyad</label>
+        <input id="name" name="name" required minlength="2" maxlength="80" value={s('name')} class={ui.input} />
+      </div>
+      <div>
+        <label for="phone" class={ui.label}>Telefon</label>
+        <input id="phone" name="phone" required inputmode="tel" maxlength="30" value={s('phone')} class={ui.input} />
+      </div>
+      <div>
+        <label for="listingId" class={ui.label}>İlgilendiği portföy</label>
+        <select id="listingId" name="listingId" class={ui.input}>
+          <option value="">Belirli bir portföy yok</option>
+          {portfolios.ok && portfolios.data.items.map((p) => <option value={p.id} selected={s('listingId') === String(p.id)}>{p.title}</option>)}
+        </select>
+      </div>
+      <div>
+        <label for="nextActionAt" class={ui.label}>Sonraki adım tarihi</label>
+        <input id="nextActionAt" name="nextActionAt" type="date" value={s('nextActionAt')} class={ui.input} />
+      </div>
+      <div class="sm:col-span-2 lg:col-span-4">
+        <label for="note" class={ui.label}>Not</label>
+        <textarea id="note" name="note" rows="2" maxlength="2000" placeholder="Ne arıyor, bütçesi, ne zaman aranmalı…" class={ui.textarea}>{s('note')}</textarea>
+      </div>
+      <div class="sm:col-span-2 lg:col-span-4"><button type="submit" class={ui.btn}>Talebi ekle</button></div>
+    </form>
+  </details>
+
+  <!-- Pano: aşama başına bir sütun; dar ekranda yatay kaydırılır -->
+  <div class="-mx-4 mt-5 overflow-x-auto px-4 pb-3 sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+    <div class="grid min-w-max grid-flow-col auto-cols-[250px] gap-3 2xl:min-w-0 2xl:auto-cols-fr">
+      {columns.map((col) => (
+        <section class="flex min-w-0 flex-col rounded-xl bg-white/60 ring-1 ring-line">
+          <h2 class="flex items-center justify-between gap-2 px-3 py-3 text-sm font-semibold">
+            <span class:list={['rounded-full px-2.5 py-0.5 text-xs', LEAD_STATUS_STYLE[col.status]]}>{LEAD_STATUS_LABEL[col.status]}</span>
+            <span class="text-xs font-medium text-muted">{col.items.length}</span>
+          </h2>
+          <ul class="flex-1 space-y-2 px-2 pb-2">
+            {col.items.map((l) => (
+              <li>
+                <a href={`/yonetim/talepler/${l.id}`} class="block rounded-lg border border-line bg-white px-3 py-2.5 text-sm transition-shadow hover:shadow-md">
+                  <span class="block truncate font-semibold">{l.name}</span>
+                  <span class="block truncate text-xs text-muted">{l.listingTitle ?? 'Portföy belirtilmedi'}</span>
+                  <span class="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
+                    {l.nextActionAt && <span class:list={['rounded px-1.5 py-0.5 font-semibold', l.nextActionAt <= today ? 'bg-red-100 text-red-800' : 'bg-surface text-ink']}>Adım: {formatDay(l.nextActionAt)}</span>}
+                    <span>{formatDate(l.createdAt)}</span>
+                    {isSuper && l.agentName && <span class="truncate">· {l.agentName}</span>}
+                    {l.source === 'elle' && <span>· elle</span>}
+                  </span>
+                </a>
+              </li>
+            ))}
+            {col.items.length === 0 && <li class="px-2 py-4 text-center text-xs text-muted">Talep yok</li>}
+          </ul>
+        </section>
+      ))}
+    </div>
+  </div>
+</AdminLayout>

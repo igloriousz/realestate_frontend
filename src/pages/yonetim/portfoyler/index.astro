@@ -1,0 +1,80 @@
+---
+import Plus from '@lucide/astro/icons/plus'
+import Search from '@lucide/astro/icons/search'
+import Star from '@lucide/astro/icons/star'
+import AdminLayout from '../../../layouts/AdminLayout.astro'
+import { STATUS_LABEL, STATUS_STYLE, adminApi, formatDate, ui, type AdminUser, type Status } from '../../../lib/admin'
+import { CATEGORY_LABEL, TYPE_LABEL, formatPrice } from '../../../lib/format'
+import type { Category, ListingType } from '../../../lib/api'
+
+const { user, token } = Astro.locals
+const isSuper = user!.role === 'superadmin'
+const sp = Astro.url.searchParams
+const durum = sp.get('durum') ?? ''
+const q = sp.get('q') ?? ''
+const danisman = sp.get('danisman') ?? ''
+
+type Row = { id: number; title: string; status: Status; listingType: ListingType; category: Category; city: string; district: string; price: number; image: string; photoCount: number; agentName: string | null; featured: boolean; updatedAt: string }
+const params = new URLSearchParams({ status: durum, q, agent: danisman })
+const [list, staff] = await Promise.all([
+  adminApi<{ items: Row[] }>(token, `/listings?${params}`),
+  isSuper ? adminApi<{ items: AdminUser[] }>(token, '/users') : null,
+])
+const items = list.ok ? list.data.items : []
+const thumb = (src: string) => src.replace(/\.webp$/, '-480.webp')
+const date = formatDate
+---
+<AdminLayout title="Portföyler" error={list.ok ? null : list.error}>
+  <div class="flex flex-wrap items-end justify-between gap-3">
+    <form method="get" class="grid w-full gap-2 sm:flex sm:w-auto sm:flex-1 sm:flex-wrap sm:items-end">
+      <label class="relative sm:min-w-[180px] sm:max-w-xs sm:flex-1">
+        <span class="sr-only">Ara</span>
+        <Search size={16} class="pointer-events-none absolute left-3 top-3.5 text-muted" />
+        <input name="q" value={q} placeholder="Başlık, il ya da ilçe" class={`${ui.input} pl-9`} />
+      </label>
+      <select name="durum" aria-label="Aşama" class={`${ui.input} sm:w-auto`}>
+        <option value="">Tüm aşamalar (arşiv hariç)</option>
+        {Object.entries(STATUS_LABEL).map(([v, label]) => <option value={v} selected={durum === v}>{label}</option>)}
+      </select>
+      {staff?.ok && (
+        <select name="danisman" aria-label="Danışman" class={`${ui.input} sm:w-auto`}>
+          <option value="">Tüm danışmanlar</option>
+          {staff.data.items.map((u) => <option value={u.id} selected={danisman === String(u.id)}>{u.name}</option>)}
+        </select>
+      )}
+      <button type="submit" class={ui.btnGhost}>Filtrele</button>
+    </form>
+    <a href="/yonetim/portfoyler/yeni" class={`${ui.btn} w-full sm:w-auto`}><Plus size={17} />Portföy ekle</a>
+  </div>
+
+  <p class="mt-4 text-sm text-muted">{items.length} portföy</p>
+  {items.length > 0 ? (
+    <ul class={`${ui.card} mt-2 divide-y divide-line`}>
+      {items.map((l) => (
+        <li>
+          <a href={`/yonetim/portfoyler/${l.id}`} class="grid grid-cols-[72px_1fr] items-center gap-x-4 gap-y-1 px-4 py-3 hover:bg-surface sm:grid-cols-[88px_1fr_auto] sm:px-5">
+            {l.image
+              ? <img src={thumb(l.image)} alt="" width="88" height="55" loading="lazy" class="row-span-2 aspect-[8/5] w-full rounded-md bg-surface object-cover sm:row-span-1" />
+              : <span class="row-span-2 grid aspect-[8/5] w-full place-items-center rounded-md bg-surface text-[11px] text-muted sm:row-span-1">Foto yok</span>}
+            <span class="min-w-0">
+              <span class="flex items-center gap-1.5 text-sm font-semibold">
+                {l.featured && <Star size={14} class="shrink-0 fill-brand-500 text-brand-500" />}
+                <span class="truncate">{l.title}</span>
+              </span>
+              <span class="block truncate text-xs text-muted">
+                {TYPE_LABEL[l.listingType]} {CATEGORY_LABEL[l.category]} · {[l.city, l.district].filter(Boolean).join(', ') || 'Konum yok'}{isSuper ? ` · ${l.agentName ?? 'Sorumlu yok'}` : ''}
+              </span>
+            </span>
+            <span class="col-start-2 flex flex-wrap items-center gap-x-3 gap-y-1 sm:col-start-3 sm:justify-end">
+              <span class:list={['rounded-full px-2.5 py-0.5 text-xs font-semibold', STATUS_STYLE[l.status]]}>{STATUS_LABEL[l.status]}</span>
+              <span class="text-sm font-semibold tabular-nums">{l.price ? formatPrice(l) : 'Fiyat yok'}</span>
+              <span class="text-xs text-muted">{date(l.updatedAt)}</span>
+            </span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  ) : (
+    <p class={`${ui.card} mt-2 px-5 py-12 text-center text-sm text-muted`}>{q || durum || danisman ? 'Bu filtrelere uyan portföy yok.' : 'Henüz portföy yok. "Portföy ekle" ile başlayın.'}</p>
+  )}
+</AdminLayout>

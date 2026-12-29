@@ -1,0 +1,69 @@
+---
+import ArrowLeft from '@lucide/astro/icons/arrow-left'
+import AdminLayout from '../../../layouts/AdminLayout.astro'
+import { STATUS_LABEL, STATUS_STYLE, adminApi, formatDay, ui, type Owner, type Status } from '../../../lib/admin'
+
+const { token } = Astro.locals
+const id = Number(Astro.params.id)
+let error: string | null = null
+let posted: Record<string, unknown> | null = null
+if (Astro.request.method === 'POST') {
+  posted = Object.fromEntries(await Astro.request.formData())
+  const r = await adminApi(token, `/owners/${id}`, { method: 'PUT', json: posted })
+  if (r.ok) return Astro.redirect(`/yonetim/mal-sahipleri/${id}?m=malsahibi`, 303)
+  error = r.error
+  Astro.response.status = 400
+}
+type Row = { id: number; title: string; status: Status; contractEnd: string | null }
+const res = await adminApi<{ owner: Owner; listings: Row[] }>(token, `/owners/${id}`)
+if (!res.ok) Astro.response.status = res.status
+const o = res.ok ? res.data.owner : null
+const s = (k: keyof Owner) => String((posted ? posted[k] : o?.[k]) ?? '')
+---
+<AdminLayout title={o ? o.name : 'Mal sahibi bulunamadı'} error={error ?? (res.ok ? null : res.error)}>
+  <a href="/yonetim/mal-sahipleri" class="inline-flex items-center gap-2 text-sm font-medium text-muted hover:text-ink"><ArrowLeft size={16} />Mal sahipleri</a>
+  {res.ok && o && (
+    <div class="mt-4 grid gap-5 lg:grid-cols-2 lg:items-start">
+      <form method="post" class={`${ui.card} grid gap-4 p-4 sm:grid-cols-2 sm:p-6`}>
+        <div class="sm:col-span-2">
+          <label for="name" class={ui.label}>Ad soyad</label>
+          <input id="name" name="name" required minlength="2" maxlength="80" value={s('name')} class={ui.input} />
+        </div>
+        <div>
+          <label for="phone" class={ui.label}>Telefon</label>
+          <input id="phone" name="phone" inputmode="tel" maxlength="30" value={s('phone')} class={ui.input} />
+        </div>
+        <div>
+          <label for="email" class={ui.label}>E-posta</label>
+          <input id="email" name="email" type="text" inputmode="email" maxlength="120" value={s('email')} class={ui.input} />
+        </div>
+        <div class="sm:col-span-2">
+          <label for="note" class={ui.label}>Not</label>
+          <textarea id="note" name="note" rows="4" maxlength="2000" placeholder="Görüşme notları, tercih ettiği iletişim saati…" class={ui.textarea}>{s('note')}</textarea>
+        </div>
+        <div class="sm:col-span-2"><button type="submit" class={ui.btn}>Kaydet</button></div>
+      </form>
+
+      <section class={ui.card}>
+        <h2 class="border-b border-line px-5 py-4 text-base font-semibold">Portföyleri ({res.data.listings.length})</h2>
+        {res.data.listings.length > 0 ? (
+          <ul class="divide-y divide-line">
+            {res.data.listings.map((l) => (
+              <li>
+                <a href={`/yonetim/portfoyler/${l.id}`} class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-3 hover:bg-surface">
+                  <span class="min-w-0">
+                    <span class="block truncate text-sm font-semibold">{l.title}</span>
+                    <span class="block text-xs text-muted">{l.contractEnd ? `Sözleşme bitişi: ${formatDay(l.contractEnd)}` : 'Sözleşme tarihi girilmedi'}</span>
+                  </span>
+                  <span class:list={['rounded-full px-2.5 py-0.5 text-xs font-semibold', STATUS_STYLE[l.status]]}>{STATUS_LABEL[l.status]}</span>
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p class="px-5 py-8 text-center text-sm text-muted">Bu mal sahibine bağlı portföy yok.</p>
+        )}
+      </section>
+    </div>
+  )}
+</AdminLayout>

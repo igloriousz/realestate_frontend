@@ -1,0 +1,26 @@
+---
+import AdminLayout from '../../../layouts/AdminLayout.astro'
+import ListingForm from '../../../components/admin/ListingForm.astro'
+import { adminApi, type AdminUser, type ListingDetail, type Owner, type Settings } from '../../../lib/admin'
+
+const { user, token } = Astro.locals
+let error: string | null = null
+let values: Record<string, unknown> = { listingType: 'satilik', category: 'konut' }
+
+if (Astro.request.method === 'POST') {
+  values = Object.fromEntries(await Astro.request.formData())
+  const r = await adminApi<ListingDetail>(token, '/listings', { json: values })
+  if (r.ok) return Astro.redirect(`/yonetim/portfoyler/${r.data.listing.id}?m=olusturuldu#fotograflar`, 303)
+  error = r.error
+  Astro.response.status = 400
+}
+const [staff, owners, settings] = await Promise.all([
+  user!.role === 'superadmin' ? adminApi<{ items: AdminUser[] }>(token, '/users') : null,
+  adminApi<{ items: Owner[] }>(token, '/owners'),
+  adminApi<{ settings: Settings }>(token, '/settings'),
+])
+---
+<AdminLayout title="Yeni portföy" error={error}>
+  <p class="mb-5 max-w-2xl text-sm text-muted">Portföy taslak olarak kaydedilir. Fotoğrafları kaydettikten sonraki ekranda eklersiniz; yayın kontrol listesi tamamlanınca onaya gönderebilirsiniz.</p>
+  <ListingForm values={values} staff={staff?.ok ? staff.data.items : undefined} owners={owners.ok ? owners.data.items : []} defaultCommission={settings.ok ? settings.data.settings.defaultCommission : '2'} submitLabel="Taslak olarak kaydet" />
+</AdminLayout>

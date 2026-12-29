@@ -1,0 +1,94 @@
+---
+import '@fontsource-variable/plus-jakarta-sans'
+import '../styles/global.css'
+import LayoutDashboard from '@lucide/astro/icons/layout-dashboard'
+import Building from '@lucide/astro/icons/building'
+import UsersRound from '@lucide/astro/icons/users-round'
+import CalendarDays from '@lucide/astro/icons/calendar-days'
+import Inbox from '@lucide/astro/icons/inbox'
+import Contact from '@lucide/astro/icons/contact'
+import Settings from '@lucide/astro/icons/settings'
+import ChartColumn from '@lucide/astro/icons/chart-column'
+import UserRound from '@lucide/astro/icons/user-round'
+import LogOut from '@lucide/astro/icons/log-out'
+import ExternalLink from '@lucide/astro/icons/external-link'
+import CircleCheck from '@lucide/astro/icons/circle-check'
+import TriangleAlert from '@lucide/astro/icons/info'
+import { FLASH, ROLE_LABEL } from '../lib/admin'
+
+interface Props { title: string; error?: string | null }
+const { title, error } = Astro.props
+const user = Astro.locals.user!
+const path = Astro.url.pathname
+const flash = FLASH[Astro.url.searchParams.get('m') ?? '']
+
+const nav = [
+  { href: '/yonetim', label: 'Özet', Icon: LayoutDashboard, exact: true },
+  { href: '/yonetim/portfoyler', label: 'Portföyler', Icon: Building },
+  { href: '/yonetim/mal-sahipleri', label: 'Mal sahipleri', Icon: Contact },
+  { href: '/yonetim/talepler', label: 'Talepler', Icon: Inbox },
+  { href: '/yonetim/ajanda', label: 'Ajanda', Icon: CalendarDays },
+  { href: '/yonetim/raporlar', label: 'Raporlar', Icon: ChartColumn },
+  ...(user.role === 'superadmin' ? [{ href: '/yonetim/personel', label: 'Personel', Icon: UsersRound }, { href: '/yonetim/ayarlar', label: 'Ayarlar', Icon: Settings }] : []),
+  { href: '/yonetim/profil', label: 'Profilim', Icon: UserRound },
+]
+const active = (n: (typeof nav)[number]) => (n.exact ? path === n.href || path === n.href + '/' : path.startsWith(n.href))
+---
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>{title} | NewLife Yönetim</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+  </head>
+  <body class="min-h-screen bg-surface lg:grid lg:grid-cols-[240px_1fr]">
+    <!-- Telefonda üstte yatay kaydırılan menü, geniş ekranda sol sütun -->
+    <aside class="sticky top-0 z-30 bg-navy-900 text-white lg:h-screen lg:overflow-y-auto">
+      <div class="flex items-center justify-between gap-3 px-4 py-3 lg:px-5 lg:py-5">
+        <a href="/yonetim" class="flex items-center gap-2.5" aria-label="NewLife Emlak yönetim paneli">
+          <img src="/logo-acik.webp" alt="NewLife Emlak" width="560" height="176" class="h-9 w-auto" />
+          <span class="rounded bg-white/10 px-1.5 py-0.5 text-[11px] font-medium text-white/70">Yönetim</span>
+        </a>
+        <a href="/" target="_blank" rel="noopener" class="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium text-white/70 hover:bg-white/10 hover:text-white lg:hidden">Siteyi aç<ExternalLink size={13} /></a>
+      </div>
+      <nav aria-label="Yönetim menüsü" class="flex gap-1 overflow-x-auto px-3 pb-3 lg:flex-col lg:px-3 lg:pb-0">
+        {nav.map((n) => (
+          <a href={n.href} aria-current={active(n) ? 'page' : undefined} class:list={['flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium transition-colors', active(n) ? 'bg-white/15 text-white' : 'text-white/70 hover:bg-white/10 hover:text-white']}>
+            <n.Icon size={17} />{n.label}
+          </a>
+        ))}
+      </nav>
+      <div class="hidden border-t border-white/10 px-3 py-4 lg:absolute lg:inset-x-0 lg:bottom-0 lg:block">
+        <a href="/" target="_blank" rel="noopener" class="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-white/70 hover:bg-white/10 hover:text-white"><ExternalLink size={17} />Siteyi aç</a>
+      </div>
+    </aside>
+
+    <div class="min-w-0">
+      <header class="flex items-center justify-between gap-4 border-b border-line bg-white px-4 py-3 sm:px-6 lg:px-8">
+        <h1 class="min-w-0 truncate text-lg font-semibold tracking-tight sm:text-xl">{title}</h1>
+        <div class="flex shrink-0 items-center gap-3">
+          <a href="/yonetim/profil" class="flex items-center gap-2.5">
+            {user.photo
+              ? <img src={user.photo} alt="" width="36" height="36" class="h-9 w-9 rounded-full object-cover" />
+              : <span class="grid h-9 w-9 place-items-center rounded-full bg-surface text-muted"><UserRound size={18} /></span>}
+            <span class="hidden text-right text-sm leading-tight sm:block">
+              <span class="block font-semibold">{user.name}</span>
+              <span class="block text-xs text-muted">{ROLE_LABEL[user.role]}</span>
+            </span>
+          </a>
+          <form action="/yonetim/cikis" method="post">
+            <button type="submit" class="grid h-9 w-9 place-items-center rounded-lg border border-line text-muted hover:border-navy-700/40 hover:text-ink" aria-label="Çıkış yap" title="Çıkış yap"><LogOut size={17} /></button>
+          </form>
+        </div>
+      </header>
+
+      <main class="px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
+        {error && <p role="alert" class="mb-5 flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"><TriangleAlert size={18} class="mt-px shrink-0" />{error}</p>}
+        {!error && flash && <p role="status" class="mb-5 flex items-start gap-2.5 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900"><CircleCheck size={18} class="mt-px shrink-0" />{flash}</p>}
+        <slot />
+      </main>
+    </div>
+  </body>
+</html>

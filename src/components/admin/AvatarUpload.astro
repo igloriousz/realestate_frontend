@@ -1,0 +1,50 @@
+---
+import Camera from '@lucide/astro/icons/camera'
+import UserRound from '@lucide/astro/icons/user-round'
+import { ui } from '../../lib/admin'
+
+interface Props { userId: number; photo: string | null }
+const { userId, photo } = Astro.props
+---
+<div class="flex items-center gap-4" data-avatar data-user={userId}>
+  {photo
+    ? <img src={photo} alt="" width="80" height="80" class="h-20 w-20 rounded-full object-cover" />
+    : <span class="grid h-20 w-20 place-items-center rounded-full bg-surface text-muted"><UserRound size={32} /></span>}
+  <div>
+    <label class={`${ui.btnGhost} cursor-pointer`}>
+      <Camera size={16} />Fotoğraf seç
+      <input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only" />
+    </label>
+    <p class={ui.hint} data-avatar-status>Sitede portföy sorumlusu kartında görünür. Kare kırpılır.</p>
+  </div>
+</div>
+
+<script is:inline>
+  for (const root of document.querySelectorAll('[data-avatar]')) {
+    const status = root.querySelector('[data-avatar-status]')
+    root.querySelector('input').addEventListener('change', async (e) => {
+      const file = e.target.files[0]
+      if (!file) return
+      status.textContent = 'Yükleniyor…'
+      try {
+        // Ortadan kare kırp, 320 px webp'ye çevir.
+        const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' })
+        const side = Math.min(bmp.width, bmp.height)
+        const canvas = document.createElement('canvas')
+        canvas.width = canvas.height = 320
+        const ctx = canvas.getContext('2d')
+        ctx.imageSmoothingQuality = 'high'
+        ctx.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, 320, 320)
+        const blob = await new Promise((r) => canvas.toBlob(r, 'image/webp', 0.85))
+        const body = new FormData()
+        body.append('photo', blob, 'photo.webp')
+        const res = await fetch(`/yonetim/api/personel/${root.dataset.user}/foto`, { method: 'POST', body })
+        if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || 'Yüklenemedi')
+        location.reload()
+      } catch (err) {
+        status.textContent = `Fotoğraf yüklenemedi: ${err.message}`
+        status.classList.add('text-red-700')
+      }
+    })
+  }
+</script>

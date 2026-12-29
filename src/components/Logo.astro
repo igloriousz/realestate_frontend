@@ -1,0 +1,8 @@
+---
+// Açık zeminde lacivert yazılı, koyu zeminde (light) beyaz yazılı logo.
+interface Props { class?: string; light?: boolean; href?: string }
+const { class: cls = '', light = false, href = '/' } = Astro.props
+---
+<a href={href} class:list={['inline-flex shrink-0 items-center', cls]} aria-label="NewLife Emlak ana sayfa">
+  <img src={light ? '/logo-acik.webp' : '/logo.webp'} alt="NewLife Emlak" width="560" height="176" class="h-11 w-auto" decoding="async" />
+</a>

@@ -1,0 +1,413 @@
+---
+import House from '@lucide/astro/icons/house'
+import MapPin from '@lucide/astro/icons/map-pin'
+import Send from '@lucide/astro/icons/send'
+import Mail from '@lucide/astro/icons/mail'
+import LinkIcon from '@lucide/astro/icons/link'
+import Share2 from '@lucide/astro/icons/share-2'
+import Phone from '@lucide/astro/icons/phone'
+import MessageCircle from '@lucide/astro/icons/message-circle'
+import UserRound from '@lucide/astro/icons/user-round'
+import Images from '@lucide/astro/icons/images'
+import BedDouble from '@lucide/astro/icons/bed-double'
+import Scaling from '@lucide/astro/icons/scaling'
+import Layers from '@lucide/astro/icons/layers'
+import Bath from '@lucide/astro/icons/bath'
+import Tag from '@lucide/astro/icons/tag'
+import CircleCheck from '@lucide/astro/icons/circle-check'
+import ArrowRight from '@lucide/astro/icons/arrow-right'
+import ChevronLeft from '@lucide/astro/icons/chevron-left'
+import ChevronRight from '@lucide/astro/icons/chevron-right'
+import X from '@lucide/astro/icons/x'
+import Car from '@lucide/astro/icons/car'
+import ShieldCheck from '@lucide/astro/icons/shield-check'
+import SquareArrowUp from '@lucide/astro/icons/square-arrow-up'
+import CookingPot from '@lucide/astro/icons/cooking-pot'
+import Fence from '@lucide/astro/icons/fence'
+import WavesLadder from '@lucide/astro/icons/waves-ladder'
+import Trees from '@lucide/astro/icons/trees'
+import Flame from '@lucide/astro/icons/flame'
+import Sparkles from '@lucide/astro/icons/sparkles'
+import Layout from '../../layouts/Layout.astro'
+import ListingCard from '../../components/ListingCard.astro'
+import { getListing, getSite } from '../../lib/api'
+import { CATEGORY_LABEL, STATUS_BADGE, TYPE_LABEL, formatNumber, formatPhone, formatPrice, portfolioNo } from '../../lib/format'
+
+const [data, site] = await Promise.all([getListing(Astro.params.slug!), getSite()])
+if (!data) Astro.response.status = 404
+const l = data?.item
+const agent = l?.agent
+const leadState = Astro.url.searchParams.get('talep') // JavaScript'siz form gönderiminden dönüş
+
+const yesNo = (v: boolean | null, yes = 'Var', no = 'Yok') => (v === null ? null : v ? yes : no)
+const photos = l ? [l.image, ...l.images] : []
+// Panelden yüklenen fotoğrafların 1600 px'lik boyu da vardır; demo görsellerin yok.
+const large = (src: string) => (src.startsWith('/media/') ? src.replace(/\.webp$/, '-1600.webp') : src)
+const stats = l && [
+  l.rooms && { Icon: BedDouble, text: l.rooms },
+  { Icon: Scaling, text: `${formatNumber(l.areaM2)} m²` },
+  l.floor && { Icon: Layers, text: l.floor },
+  l.bathrooms && { Icon: Bath, text: `${l.bathrooms} Banyo` },
+  l.feature && { Icon: Tag, text: l.feature },
+].filter((x) => !!x)
+const specs = l && [
+  ['İlan Tipi', TYPE_LABEL[l.listingType]],
+  ['Emlak Türü', CATEGORY_LABEL[l.category]],
+  ['Bina Yaşı', l.buildingAge === null ? null : l.buildingAge === 0 ? 'Sıfır bina' : String(l.buildingAge)],
+  ['Isıtma', l.heating],
+  ['Eşyalı', yesNo(l.furnished, 'Evet', 'Hayır')],
+  ['Site İçerisinde', yesNo(l.inSite, 'Evet', 'Hayır')],
+  ['Krediye Uygun', yesNo(l.creditEligible, 'Evet', 'Hayır')],
+  ['İlan Tarihi', new Date(l.createdAt).toLocaleDateString('tr-TR', { day: 'numeric', month: 'long', year: 'numeric' })],
+].filter(([, v]) => v !== null)
+
+// Öne çıkan özellikler serbest metin; bilinenlere uygun simge, diğerlerine genel simge.
+const highlightIcons: [RegExp, typeof Car][] = [
+  [/otopark/i, Car], [/güvenlik/i, ShieldCheck], [/asansör/i, SquareArrowUp], [/mutfak/i, CookingPot], [/banyo/i, Bath],
+  [/balkon|teras/i, Fence], [/havuz/i, WavesLadder], [/bahçe/i, Trees], [/şömine|barbekü/i, Flame],
+]
+const iconFor = (h: string) => highlightIcons.find(([re]) => re.test(h))?.[1] ?? Sparkles
+
+const no = l && portfolioNo(l.id)
+// Paylaşım: yalnızca uygulama yüklü olmasa da tarayıcıda açılan, gerçekten çalışan bağlantılar.
+const pageUrl = l && `${Astro.url.origin}/portfoy/${l.slug}`
+const enc = encodeURIComponent
+const shareLinks = l && [
+  { label: 'WhatsApp', color: '#1f9d4d', Icon: MessageCircle, letter: '', href: `https://wa.me/?text=${enc(`${l.title} ${pageUrl}`)}` },
+  { label: 'Telegram', color: '#2699d6', Icon: Send, letter: '', href: `https://t.me/share/url?url=${enc(pageUrl!)}&text=${enc(l.title)}` },
+  { label: 'X (Twitter)', color: '#111111', Icon: null, letter: 'X', href: `https://twitter.com/intent/tweet?url=${enc(pageUrl!)}&text=${enc(l.title)}` },
+  { label: 'Facebook', color: '#1877f2', Icon: null, letter: 'f', href: `https://www.facebook.com/sharer/sharer.php?u=${enc(pageUrl!)}` },
+  { label: 'E-posta', color: '#5b6475', Icon: Mail, letter: '', href: `mailto:?subject=${enc(l.title)}&body=${enc(`${l.title}\n${pageUrl}`)}` },
+]
+const waText = l && `Merhaba, "${l.title}" (${no}) ilanı hakkında bilgi almak istiyorum. ${pageUrl}`
+// Harita: anahtarsız OpenStreetMap gömmesi, ilan çevresinde ~1 km'lik alan.
+const d = 0.008
+const mapSrc = l?.lat != null && l.lng != null
+  && `https://www.openstreetmap.org/export/embed.html?bbox=${l.lng - d}%2C${l.lat - d * 0.6}%2C${l.lng + d}%2C${l.lat + d * 0.6}&layer=mapnik&marker=${l.lat}%2C${l.lng}`
+
+// --- SEO: açıklama, paylaşım görseli ve schema.org verisi ---
+const origin = Astro.url.origin
+const seoDescription = l && [
+  `${TYPE_LABEL[l.listingType]} ${CATEGORY_LABEL[l.category].toLocaleLowerCase('tr')}, ${l.district} / ${l.city}.`,
+  [l.rooms, `${formatNumber(l.areaM2)} m²`, formatPrice(l)].filter(Boolean).join(', ') + '.',
+  l.description.replace(/\s+/g, ' ').slice(0, 110).trim() + (l.description.length > 110 ? '…' : ''),
+].join(' ')
+const closed = l?.status === 'satildi' || l?.status === 'kiralandi'
+const jsonLd = l ? [
+  {
+    '@context': 'https://schema.org', '@type': 'RealEstateListing', '@id': `${pageUrl}#ilan`, url: pageUrl, name: l.title, description: l.description,
+    datePosted: l.createdAt, image: photos.map((p) => origin + large(p)), inLanguage: 'tr',
+    offers: {
+      '@type': 'Offer', price: l.price, priceCurrency: 'TRY', url: pageUrl,
+      availability: closed ? 'https://schema.org/SoldOut' : 'https://schema.org/InStock',
+      businessFunction: l.listingType === 'satilik' ? 'http://purl.org/goodrelations/v1#Sell' : 'http://purl.org/goodrelations/v1#LeaseOut',
+      seller: { '@type': 'RealEstateAgent', '@id': `${origin}/#ofis`, name: site.companyTitle },
+    },
+    about: {
+      '@type': l.category === 'arsa' ? 'Place' : l.category === 'isyeri' ? 'Place' : 'Residence', name: l.title,
+      address: { '@type': 'PostalAddress', addressLocality: l.district, addressRegion: l.city, addressCountry: 'TR' },
+      floorSize: { '@type': 'QuantitativeValue', value: l.areaM2, unitCode: 'MTK' },
+      ...(l.rooms ? { numberOfRooms: l.rooms } : {}),
+      // Yalnızca yaklaşık konum yayınlanır (açık adres sitede yoktur).
+      ...(l.lat != null && l.lng != null ? { geo: { '@type': 'GeoCoordinates', latitude: l.lat, longitude: l.lng } } : {}),
+    },
+  },
+  {
+    '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Ana Sayfa', item: origin + '/' },
+      { '@type': 'ListItem', position: 2, name: 'Portföyler', item: origin + '/portfoyler' },
+      { '@type': 'ListItem', position: 3, name: `${TYPE_LABEL[l.listingType]} ${CATEGORY_LABEL[l.category]}`, item: `${origin}/portfoyler?tip=${l.listingType}&kategori=${l.category}` },
+      { '@type': 'ListItem', position: 4, name: l.title, item: pageUrl },
+    ],
+  },
+] : []
+
+const h2 = 'mt-4 text-2xl font-semibold tracking-tight'
+const bar = 'block h-0.5 w-10 bg-brand-500'
+const field = 'flex h-11 items-center gap-3 rounded-lg border border-line bg-white px-3.5 transition-colors focus-within:border-brand-500'
+---
+<Layout title={l ? `${l.title} - ${l.district}, ${l.city}` : 'İlan bulunamadı'} description={seoDescription || undefined} image={l ? large(l.image) : undefined} jsonLd={jsonLd} ogType="article" noindex={!l} cta={l ? { href: '#bilgi-al', label: 'İletişime Geç' } : undefined}>
+  {l ? (
+    <div class="mx-auto max-w-[1200px] px-5 pt-6 lg:px-8">
+      <nav aria-label="Konum" class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[13px] text-muted">
+        <a href="/" class="flex items-center gap-2 text-ink hover:text-brand-700"><House size={16} />Ana Sayfa</a>
+        <span>/</span>
+        <a href="/portfoyler" class="text-ink hover:text-brand-700">Portföyler</a>
+        <span>/</span>
+        <a href={`/portfoyler?tip=${l.listingType}&kategori=${l.category}`} class="font-semibold text-brand-700">{TYPE_LABEL[l.listingType]} {CATEGORY_LABEL[l.category]}</a>
+      </nav>
+
+      <div class="mt-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <div>
+          <h1 class="text-3xl font-bold leading-tight tracking-tight sm:text-[2.1rem]">{l.title}</h1>
+          <p class="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[15px]">
+            <span class="flex items-center gap-2 font-medium"><MapPin size={19} class="text-brand-600" />{l.city}, {l.district}</span>
+            <span class="h-4 w-px bg-line"></span>
+            <span class="text-muted">Portföy No: {no}</span>
+          </p>
+        </div>
+        <details data-share class="group/share relative">
+          <summary class="flex h-10 cursor-pointer list-none items-center gap-2 rounded-lg border border-line bg-white px-4 text-sm font-medium shadow-[0_1px_2px_rgb(16_24_40/0.05)] transition-colors hover:border-navy-700/40 group-open/share:border-navy-700/40 [&::-webkit-details-marker]:hidden">
+            <Share2 size={16} />Paylaş
+          </summary>
+          <div class="absolute left-0 top-12 z-20 w-64 rounded-xl border border-line bg-white p-2 shadow-[0_16px_40px_-12px_rgb(16_24_40/0.3)] sm:left-auto sm:right-0">
+            <p class="px-3 pb-1.5 pt-2 text-xs font-semibold uppercase tracking-wider text-muted">Bu portföyü paylaş</p>
+            {shareLinks!.map((o) => (
+              <a href={o.href} target={o.href.startsWith('mailto:') ? undefined : '_blank'} rel="noopener" class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium hover:bg-surface">
+                <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full text-[13px] font-bold text-white" style={`background:${o.color}`}>
+                  {o.Icon ? <o.Icon size={16} /> : o.letter}
+                </span>
+                {o.label}
+              </a>
+            ))}
+            <button type="button" data-copy class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm font-medium hover:bg-surface">
+              <span class="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-surface text-ink"><LinkIcon size={16} /></span>
+              <span data-copy-label>Bağlantıyı kopyala</span>
+            </button>
+          </div>
+        </details>
+      </div>
+
+      <div class:list={['mt-5 grid gap-2.5', photos.length > 1 && 'md:grid-cols-[1.8fr_1fr]']} data-gallery>
+        <button type="button" data-photo="0" class="group relative overflow-hidden rounded-xl bg-surface" aria-label="Fotoğrafı büyüt">
+          <img src={photos[0]} srcset={`${photos[0].replace(/\.webp$/, '-480.webp')} 480w, ${photos[0]} 800w${photos[0].startsWith('/media/') ? `, ${large(photos[0])} 1600w` : ''}`} sizes="(min-width: 768px) 60vw, 100vw" width="800" height="500" alt={l.title} fetchpriority="high" decoding="async" class="aspect-[8/5] h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]" />
+        </button>
+        {photos.length > 1 && (
+          <div class="grid grid-cols-3 gap-2.5 md:grid-cols-1 md:grid-rows-3">
+            {photos.slice(1, 4).map((src, i) => (
+              <button type="button" data-photo={i + 1} class="group relative min-h-0 overflow-hidden rounded-xl bg-surface" aria-label={`${i + 2}. fotoğrafı büyüt`}>
+                <img src={src.replace(/\.webp$/, '-480.webp')} width="480" height="300" alt="" loading="lazy" class="aspect-[8/5] h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 md:aspect-auto md:absolute md:inset-0" />
+                {i === 2 && (
+                  <span class="absolute bottom-2.5 right-2.5 flex items-center gap-2 rounded-lg bg-navy-950/75 px-3 py-1.5 text-[13px] font-semibold text-white ring-1 ring-white/30 backdrop-blur-sm max-md:hidden">
+                    <Images size={16} />{photos.length} Fotoğrafı Gör
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div class="mt-5 grid gap-8 lg:grid-cols-[1fr_320px] lg:items-start">
+        <div class="min-w-0">
+          <ul class="flex flex-wrap items-center gap-y-3 rounded-xl border border-line bg-surface/60 px-2 py-4 text-[15px] font-medium">
+            {stats!.map(({ Icon, text }) => (
+              <li class="flex flex-1 items-center justify-center gap-2.5 whitespace-nowrap border-line px-4 [&:not(:last-child)]:border-r">
+                <Icon size={24} stroke-width={1.6} class="text-brand-600" />{text}
+              </li>
+            ))}
+          </ul>
+
+          <section class="mt-9">
+            <span class={bar}></span>
+            <h2 class={h2}>Portföy Açıklaması</h2>
+            <p class="mt-3 max-w-[62ch] whitespace-pre-line text-[15px] leading-relaxed text-ink/90">{l.description}</p>
+          </section>
+
+          {l.highlights.length > 0 && (
+            <section class="mt-9">
+              <span class={bar}></span>
+              <h2 class={h2}>Öne Çıkan Özellikler</h2>
+              <ul class="mt-4 grid gap-x-10 gap-y-3.5 rounded-xl border border-line px-6 py-5 text-[15px] sm:grid-cols-2">
+                {l.highlights.map((h) => {
+                  const Icon = iconFor(h)
+                  return (
+                    <li class="flex items-center gap-4">
+                      <Icon size={24} stroke-width={1.6} class="shrink-0 text-brand-600" />
+                      <span class="flex-1">{h}</span>
+                      <CircleCheck size={20} class="shrink-0 text-brand-600" />
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          )}
+
+          <section class="mt-9">
+            <span class={bar}></span>
+            <h2 class={h2}>İlan Bilgileri</h2>
+            <dl class="mt-4 grid grid-cols-2 gap-x-6 gap-y-4 rounded-xl border border-line px-6 py-5 text-sm sm:grid-cols-4">
+              {specs!.map(([k, v]) => (
+                <div>
+                  <dt class="text-muted">{k}</dt>
+                  <dd class="mt-0.5 font-semibold">{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        </div>
+
+        <aside id="bilgi-al" class="scroll-mt-6 max-lg:order-first rounded-xl border border-line bg-white p-5 shadow-[0_8px_30px_-12px_rgb(16_24_40/0.18)] lg:sticky lg:top-5">
+          <div class="flex items-center justify-between gap-3 border-b border-line pb-4">
+            <p class="text-[1.7rem] font-bold tracking-tight text-brand-700">{formatPrice(l)}</p>
+            <span class:list={['rounded-full px-4 py-1.5 text-[13px] font-semibold text-white', STATUS_BADGE[l.status] ? 'bg-red-600' : l.listingType === 'satilik' ? 'bg-navy-900' : 'bg-brand-600']}>{STATUS_BADGE[l.status] ?? TYPE_LABEL[l.listingType]}</span>
+          </div>
+
+          <div class="flex items-center gap-3.5 py-4">
+            {agent?.photo
+              ? <img src={agent.photo} width="160" height="160" alt="" loading="lazy" class="h-20 w-20 shrink-0 rounded-full object-cover" />
+              : <span class="grid h-20 w-20 shrink-0 place-items-center rounded-full bg-surface text-muted"><UserRound size={34} /></span>}
+            <div class="min-w-0">
+              <p class="text-lg font-bold leading-snug">{agent?.name ?? 'NewLife Emlak'}</p>
+              <p class="text-sm text-muted">{agent?.title ?? 'Danışman Ekibi'}</p>
+              {agent?.phone && <p class="mt-0.5 text-sm font-medium">{formatPhone(agent.phone)}</p>}
+            </div>
+          </div>
+
+          <div class="space-y-2.5">
+            <a href={`tel:+${agent?.phone || site.phone || '902120000000'}`} class="flex h-11 items-center justify-center gap-2.5 rounded-lg border-2 border-navy-900 text-[15px] font-semibold transition-colors hover:bg-navy-900 hover:text-white">
+              <Phone size={18} />Telefon Et
+            </a>
+            {agent?.phone && (
+              <a href={`https://wa.me/${agent.phone}?text=${encodeURIComponent(waText!)}`} target="_blank" rel="noopener" class="flex h-11 items-center justify-center gap-2.5 rounded-lg bg-[#1f9d4d] text-[15px] font-semibold text-white transition-colors hover:bg-[#1a8742]">
+                <MessageCircle size={18} />WhatsApp'tan Yaz
+              </a>
+            )}
+          </div>
+
+          <form action="/api/lead" method="post" data-lead class="mt-5 space-y-2.5" hidden={leadState === 'ok'}>
+            <input type="hidden" name="slug" value={l.slug} />
+            <label class={field}>
+              <UserRound size={18} class="shrink-0 text-muted" />
+              <input name="name" required minlength="2" maxlength="80" autocomplete="name" placeholder="Adınız Soyadınız" aria-label="Adınız Soyadınız" class="w-full bg-transparent text-sm outline-none placeholder:text-muted" />
+            </label>
+            <label class={field}>
+              <Phone size={18} class="shrink-0 text-muted" />
+              <input name="phone" type="tel" required pattern="[0-9+ \(\)\-]{10,20}" maxlength="20" autocomplete="tel" placeholder="Telefon Numaranız" aria-label="Telefon Numaranız" class="w-full bg-transparent text-sm outline-none placeholder:text-muted" />
+            </label>
+            <label class="flex items-start gap-2.5 text-xs leading-relaxed text-muted">
+              <input type="checkbox" name="consent" required class="mt-0.5 h-4 w-4 shrink-0 accent-navy-900" />
+              <span><a href="/kvkk" target="_blank" class="font-semibold text-ink underline underline-offset-2">Aydınlatma metnini</a> okudum; bu talep için benimle iletişime geçilmesini kabul ediyorum.</span>
+            </label>
+            <p data-lead-error role="alert" class="text-sm text-red-700" hidden={leadState !== 'hata'}>Talebiniz iletilemedi. Bilgileri kontrol edip tekrar deneyin.</p>
+            <button type="submit" class="h-11 w-full rounded-lg bg-navy-900 text-[15px] font-semibold text-white transition-colors hover:bg-navy-800 disabled:opacity-60">Bilgi Al</button>
+          </form>
+          <p data-lead-done role="status" class="mt-5 flex items-start gap-2.5 rounded-lg bg-surface px-4 py-3.5 text-sm" hidden={leadState !== 'ok'}>
+            <CircleCheck size={20} class="mt-px shrink-0 text-brand-600" />Talebiniz alındı. {agent?.name ?? 'Danışmanımız'} en kısa sürede sizi arayacak.
+          </p>
+          {site.licenseNo && <p class="mt-4 border-t border-line pt-3 text-xs leading-relaxed text-muted">{site.companyTitle} · Yetki Belgesi No: {site.licenseNo}</p>}
+        </aside>
+      </div>
+
+      {mapSrc && (
+        <section class="mt-10">
+          <span class={bar}></span>
+          <h2 class={h2}>Konum</h2>
+          <div class="mt-4 grid overflow-hidden rounded-xl border border-line md:grid-cols-[1.5fr_1fr]">
+            <iframe src={mapSrc} title={`${l.district}, ${l.city} haritası`} loading="lazy" referrerpolicy="no-referrer" class="h-64 w-full border-0 md:h-full md:min-h-56"></iframe>
+            <div class="px-6 py-6">
+              <p class="flex items-center gap-2.5 text-lg font-semibold"><MapPin size={20} class="text-brand-600" />{l.district}, {l.city}</p>
+              <p class="mt-3 text-[15px] leading-relaxed text-ink/85">Portföy {l.district} bölgesinde yer almaktadır. Haritadaki işaret yaklaşık konumu gösterir; açık adres için danışmanımızla iletişime geçin.</p>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {data!.similar.length > 0 && (
+        <section class="mt-12">
+          <div class="flex items-end justify-between gap-4">
+            <div>
+              <span class={bar}></span>
+              <h2 class={h2}>Benzer Portföyler</h2>
+            </div>
+            <a href="/portfoyler" class="group mb-1 flex shrink-0 items-center gap-2 text-[15px] font-medium hover:text-brand-700">
+              Tüm Portföyleri Gör <ArrowRight size={18} class="transition-transform group-hover:translate-x-1" />
+            </a>
+          </div>
+          <div class="mt-6 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            {data!.similar.map((s) => <ListingCard listing={s} />)}
+          </div>
+        </section>
+      )}
+    </div>
+
+    <dialog data-lightbox class="m-0 h-dvh max-h-none w-screen max-w-none bg-navy-950/95 p-0 text-white backdrop:bg-transparent">
+      <div class="flex h-full flex-col">
+        <div class="flex items-center justify-between px-5 py-4">
+          <p class="text-sm font-medium tabular-nums" data-lb-count></p>
+          <button type="button" data-lb-close class="grid h-10 w-10 place-items-center rounded-full hover:bg-white/10" aria-label="Kapat"><X size={22} /></button>
+        </div>
+        <div class="relative flex min-h-0 flex-1 items-center justify-center px-4 pb-6 sm:px-16">
+          <img data-lb-img alt={l.title} class="max-h-full max-w-full rounded-lg object-contain" />
+          <button type="button" data-lb-prev class="absolute left-2 grid h-11 w-11 place-items-center rounded-full bg-white/10 hover:bg-white/20 sm:left-4" aria-label="Önceki fotoğraf"><ChevronLeft size={24} /></button>
+          <button type="button" data-lb-next class="absolute right-2 grid h-11 w-11 place-items-center rounded-full bg-white/10 hover:bg-white/20 sm:right-4" aria-label="Sonraki fotoğraf"><ChevronRight size={24} /></button>
+        </div>
+      </div>
+    </dialog>
+
+    <script is:inline define:vars={{ photos: photos.map(large), pageUrl }}>
+      // Galeri: fotoğrafa tıklayınca tam ekran, oklarla gezinme.
+      const box = document.querySelector('[data-lightbox]')
+      const img = box.querySelector('[data-lb-img]')
+      let at = 0
+      const show = (i) => {
+        at = (i + photos.length) % photos.length
+        img.src = photos[at]
+        box.querySelector('[data-lb-count]').textContent = `${at + 1} / ${photos.length}`
+      }
+      document.querySelector('[data-gallery]').addEventListener('click', (e) => {
+        const b = e.target.closest('[data-photo]')
+        if (!b) return
+        show(Number(b.dataset.photo))
+        box.showModal()
+      })
+      box.querySelector('[data-lb-prev]').addEventListener('click', () => show(at - 1))
+      box.querySelector('[data-lb-next]').addEventListener('click', () => show(at + 1))
+      box.querySelector('[data-lb-close]').addEventListener('click', () => box.close())
+      box.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft') show(at - 1)
+        if (e.key === 'ArrowRight') show(at + 1)
+      })
+
+      // Paylaş kutusu: bağlantıyı kopyala; dışarı tıklayınca ya da Esc ile kapan.
+      const share = document.querySelector('[data-share]')
+      share.querySelector('[data-copy]').addEventListener('click', async () => {
+        const label = share.querySelector('[data-copy-label]')
+        try {
+          await navigator.clipboard.writeText(pageUrl)
+          label.textContent = 'Bağlantı kopyalandı'
+        } catch {
+          label.textContent = 'Kopyalanamadı'
+        }
+        setTimeout(() => (label.textContent = 'Bağlantıyı kopyala'), 2500)
+      })
+      document.addEventListener('click', (e) => { if (!share.contains(e.target)) share.open = false })
+      document.addEventListener('keydown', (e) => { if (e.key === 'Escape') share.open = false })
+      share.addEventListener('click', (e) => { if (e.target.closest('a')) share.open = false })
+
+      // Bilgi Al: sayfa yenilenmeden gönder.
+      const form = document.querySelector('[data-lead]')
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault()
+        const btn = form.querySelector('button[type=submit]')
+        const error = form.querySelector('[data-lead-error]')
+        btn.disabled = true
+        error.hidden = true
+        let result
+        try {
+          const res = await fetch(form.action, { method: 'POST', body: new FormData(form), headers: { accept: 'application/json' } })
+          result = await res.json()
+        } catch {
+          result = { ok: false, error: 'Bağlantı kurulamadı. Lütfen tekrar deneyin.' }
+        }
+        btn.disabled = false
+        if (result.ok) {
+          form.hidden = true
+          document.querySelector('[data-lead-done]').hidden = false
+        } else {
+          error.textContent = result.error
+          error.hidden = false
+        }
+      })
+    </script>
+  ) : (
+    <div class="mx-auto max-w-[1200px] px-5 pt-8 lg:px-8">
+      <div class="rounded-2xl bg-surface px-6 py-16 text-center">
+        <h1 class="text-2xl font-semibold">İlan bulunamadı</h1>
+        <p class="mt-2 text-muted">Bu ilan yayından kaldırılmış olabilir.</p>
+        <a href="/portfoyler" class="mt-5 inline-block font-semibold underline underline-offset-4">Tüm portföyleri gör</a>
+      </div>
+    </div>
+  )}
+</Layout>

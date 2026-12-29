@@ -1,0 +1,70 @@
+---
+import ChevronDown from '@lucide/astro/icons/chevron-down'
+import Layout from '../../layouts/Layout.astro'
+import ListingCard from '../../components/ListingCard.astro'
+import FilterSidebar from '../../components/FilterSidebar.astro'
+import { getFacets, getListings, safe } from '../../lib/api'
+import { CATEGORY_LABEL, TYPE_LABEL } from '../../lib/format'
+import { SORT_OPTIONS, countActive, readFilters, toApiQuery } from '../../lib/filters'
+
+const values = readFilters(Astro.url.searchParams)
+const query = toApiQuery(values)
+const [listings, facets] = await Promise.all([
+  safe(getListings({ ...query, limit: '60' }), []),
+  safe(getFacets(query), null),
+])
+
+const parts = [
+  TYPE_LABEL[values.tip as keyof typeof TYPE_LABEL],
+  CATEGORY_LABEL[values.kategori as keyof typeof CATEGORY_LABEL],
+].filter(Boolean)
+const heading = parts.length ? `${parts.join(' ')} ${values.kategori ? 'Portföyleri' : 'Portföyler'}` : 'Tüm Portföyler'
+const filtered = countActive(values) > 0
+
+// SEO: yalnızca ilan tipi, tür ve konum kombinasyonları arama motorlarına açık; fiyat, oda, sıralama gibi dar filtreler dizine girmez.
+const seoParams = new URLSearchParams(Object.entries({ tip: values.tip, kategori: values.kategori, il: values.il, ilce: values.ilce }).filter(([, v]) => v))
+const canonical = `/portfoyler${seoParams.size ? `?${seoParams}` : ''}`
+const narrow = countActive(values) > seoParams.size || !!values.sirala
+const place = [values.ilce, values.il].filter(Boolean).join(', ')
+const seoTitle = place ? `${place} ${heading}` : heading
+const description = `${place ? `${place} bölgesinde ` : ''}${parts.length ? parts.join(' ').toLocaleLowerCase('tr') : 'satılık ve kiralık'} portföyler: ${listings.data.length} güncel ilan. Fiyat, konum ve özelliklere göre filtreleyin.`
+---
+<Layout title={seoTitle} description={description} canonical={canonical} noindex={narrow || listings.data.length === 0}>
+  <div class="mx-auto max-w-[1200px] px-5 pt-8 lg:grid lg:grid-cols-[270px_1fr] lg:items-start lg:gap-8 lg:px-8">
+    <aside aria-label="Filtreler" class="mb-6 lg:mb-0">
+      <FilterSidebar values={values} facets={facets.data} />
+    </aside>
+
+    <section class="min-w-0">
+      <span class="block h-0.5 w-10 bg-brand-500"></span>
+      <div class="mt-4 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+        <div>
+          <h1 class="text-3xl font-semibold tracking-tight">{heading}</h1>
+          {!listings.failed && <p class="mt-1.5 text-sm text-muted">{listings.data.length} ilan bulundu</p>}
+        </div>
+        <label class="relative flex items-center gap-2 text-sm text-muted">
+          Sırala
+          <select name="sirala" form="filtreler" onchange="this.form.requestSubmit()" class="h-10 appearance-none rounded-lg border border-line bg-white pl-3 pr-9 text-sm font-medium text-ink outline-none focus:border-brand-500">
+            {SORT_OPTIONS.map((o) => <option value={o.value} selected={values.sirala === o.value}>{o.label}</option>)}
+          </select>
+          <ChevronDown size={16} class="pointer-events-none absolute right-3 text-ink" />
+        </label>
+      </div>
+
+      {listings.data.length > 0 ? (
+        <div class="mt-7 grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {listings.data.map((l, i) => <ListingCard listing={l} eager={i < 3} />)}
+        </div>
+      ) : (
+        <p class="mt-7 rounded-2xl bg-surface px-6 py-12 text-center text-muted">
+          {listings.failed
+            ? 'Portföyler şu anda yüklenemiyor. Lütfen biraz sonra tekrar deneyin.'
+            : filtered
+              ? 'Bu kriterlere uygun ilan bulunamadı. Filtreleri gevşetip tekrar deneyin.'
+              : 'Henüz yayında ilan yok.'}
+          {!listings.failed && filtered && <a href="/portfoyler" class="ml-1 font-semibold text-ink underline underline-offset-4">Tüm portföyleri gör</a>}
+        </p>
+      )}
+    </section>
+  </div>
+</Layout>

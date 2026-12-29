@@ -1,0 +1,347 @@
+---
+import { DEED_STATUSES, ui, type AdminUser, type Owner } from '../../lib/admin'
+import { CATEGORY_LABEL, TYPE_LABEL } from '../../lib/format'
+import { HEATING_OPTIONS, ROOM_OPTIONS } from '../../lib/filters'
+
+interface Props {
+  /** Kayıtlı portföy ya da (doğrulama hatasından sonra) gönderilmiş form değerleri. */
+  values: Record<string, unknown>
+  /** Süper yöneticide sorumlu seçimi için personel listesi. */
+  staff?: AdminUser[]
+  /** Seçilebilecek mal sahipleri (danışmanda yalnızca kendi ekledikleri). */
+  owners: Owner[]
+  /** Ofis ayarındaki varsayılan hizmet bedeli (%). */
+  defaultCommission: string
+  submitLabel: string
+}
+const { values: v, staff, owners, defaultCommission, submitLabel } = Astro.props
+const isSuper = Astro.locals.user!.role === 'superadmin'
+
+const s = (k: string) => (v[k] === null || v[k] === undefined ? '' : String(v[k]))
+/** Evet/hayır alanları kayıtta boolean, gönderilmiş formda '1'/'0' gelir. */
+const tri = (k: string) => (v[k] === true || v[k] === '1' ? '1' : v[k] === false || v[k] === '0' ? '0' : '')
+const highlights = Array.isArray(v.highlights) ? v.highlights.join('\n') : s('highlights')
+const yesNo = [
+  ['balcony', 'Balkon'], ['elevator', 'Asansör'], ['parking', 'Otopark'],
+  ['furnished', 'Eşyalı'], ['inSite', 'Site içerisinde'], ['creditEligible', 'Krediye uygun'],
+]
+const group = `${ui.card} p-4 sm:p-6`
+const legend = 'mb-4 text-base font-semibold'
+const grid = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3'
+---
+<form method="post" class="space-y-5" data-listing-form>
+  <input type="hidden" name="_action" value="save" />
+
+  <fieldset class={group}>
+    <legend class={legend}>İlan bilgileri</legend>
+    <div class="space-y-4">
+      <div>
+        <label for="title" class={ui.label}>Başlık</label>
+        <input id="title" name="title" required minlength="3" maxlength="120" value={s('title')} placeholder="Örn. Maltepe'de Deniz Manzaralı 3+1 Daire" class={ui.input} />
+      </div>
+      <div class={grid}>
+        <div>
+          <label for="listingType" class={ui.label}>İlan tipi</label>
+          <select id="listingType" name="listingType" required class={ui.input}>
+            {Object.entries(TYPE_LABEL).map(([val, label]) => <option value={val} selected={s('listingType') === val}>{label}</option>)}
+          </select>
+        </div>
+        <div>
+          <label for="category" class={ui.label}>Emlak türü</label>
+          <select id="category" name="category" required class={ui.input}>
+            {Object.entries(CATEGORY_LABEL).map(([val, label]) => <option value={val} selected={s('category') === val}>{label}</option>)}
+          </select>
+        </div>
+        <div>
+          <label for="price" class={ui.label}>Fiyat (₺)</label>
+          <input id="price" name="price" inputmode="numeric" value={s('price') === '0' ? '' : s('price')} placeholder="Kiralıkta aylık, günlükte gecelik" class={ui.input} data-numeric />
+        </div>
+      </div>
+      <div>
+        <label for="description" class={ui.label}>Açıklama</label>
+        <textarea id="description" name="description" rows="6" maxlength="5000" placeholder="Portföyü ziyaretçiye anlatın (en az 50 karakter)." class={ui.textarea}>{s('description')}</textarea>
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset class={group}>
+    <legend class={legend}>Konum</legend>
+    <div class={grid}>
+      <div>
+        <label for="city" class={ui.label}>İl</label>
+        <input id="city" name="city" maxlength="60" value={s('city')} placeholder="İstanbul" class={ui.input} />
+      </div>
+      <div>
+        <label for="district" class={ui.label}>İlçe</label>
+        <input id="district" name="district" maxlength="60" value={s('district')} placeholder="Maltepe" class={ui.input} />
+      </div>
+      <div class="sm:col-span-2 lg:col-span-1">
+        <label for="address" class={ui.label}>Açık adres</label>
+        <input id="address" name="address" maxlength="300" value={s('address')} class={ui.input} />
+        <p class={ui.hint}>Sitede gösterilmez, yalnızca panelde.</p>
+      </div>
+      <div class="sm:col-span-2 lg:col-span-3" data-geo>
+        <label for="mapLink" class={ui.label}>Harita bağlantısından konum al</label>
+        <div class="flex gap-2">
+          <input id="mapLink" inputmode="url" placeholder="Google Maps, Apple Maps ya da OpenStreetMap bağlantısını yapıştırın" class={ui.input} />
+          <button type="button" class={`${ui.btnGhost} shrink-0`}>Konumu al</button>
+        </div>
+        <p class={ui.hint} data-geo-status>Bağlantıdaki koordinat aşağıdaki enlem ve boylam alanlarına yazılır. Koordinatı ("41.0082, 28.9784") doğrudan da yapıştırabilirsiniz.</p>
+      </div>
+      <div>
+        <label for="lat" class={ui.label}>Enlem</label>
+        <input id="lat" name="lat" inputmode="decimal" value={s('lat')} placeholder="40.9247" class={ui.input} />
+      </div>
+      <div>
+        <label for="lng" class={ui.label}>Boylam</label>
+        <input id="lng" name="lng" inputmode="decimal" value={s('lng')} placeholder="29.1311" class={ui.input} />
+        <p class={ui.hint}>Haritada yaklaşık konum olarak gösterilir. Boş bırakılırsa harita çıkmaz.</p>
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset class={group}>
+    <legend class={legend}>Özellikler</legend>
+    <div class={grid}>
+      <div>
+        <label for="areaM2" class={ui.label}>Metrekare</label>
+        <input id="areaM2" name="areaM2" inputmode="numeric" value={s('areaM2') === '0' ? '' : s('areaM2')} class={ui.input} data-numeric />
+      </div>
+      <div>
+        <label for="rooms" class={ui.label}>Oda sayısı</label>
+        <select id="rooms" name="rooms" class={ui.input}>
+          <option value="">Yok / geçerli değil</option>
+          {ROOM_OPTIONS.map((o) => <option value={o.value} selected={s('rooms') === o.value}>{o.label}</option>)}
+        </select>
+      </div>
+      <div>
+        <label for="bathrooms" class={ui.label}>Banyo sayısı</label>
+        <input id="bathrooms" name="bathrooms" inputmode="numeric" value={s('bathrooms')} class={ui.input} />
+      </div>
+      <div>
+        <label for="floor" class={ui.label}>Kat (yazıyla)</label>
+        <input id="floor" name="floor" maxlength="30" value={s('floor')} placeholder="5. Kat, Giriş Katı…" class={ui.input} />
+      </div>
+      <div>
+        <label for="floorNo" class={ui.label}>Kat numarası</label>
+        <input id="floorNo" name="floorNo" inputmode="numeric" value={s('floorNo')} placeholder="Giriş için 0" class={ui.input} />
+        <p class={ui.hint}>Sitedeki "Bulunduğu Kat" filtresi bunu kullanır.</p>
+      </div>
+      <div>
+        <label for="buildingAge" class={ui.label}>Bina yaşı</label>
+        <input id="buildingAge" name="buildingAge" inputmode="numeric" value={s('buildingAge')} placeholder="Sıfır bina için 0" class={ui.input} />
+      </div>
+      <div>
+        <label for="heating" class={ui.label}>Isıtma</label>
+        <select id="heating" name="heating" class={ui.input}>
+          <option value="">Yok / belirtilmedi</option>
+          {HEATING_OPTIONS.map((o) => <option value={o.value} selected={s('heating') === o.value}>{o.label}</option>)}
+        </select>
+      </div>
+      <div>
+        <label for="feature" class={ui.label}>Kısa etiket</label>
+        <input id="feature" name="feature" maxlength="30" value={s('feature')} placeholder="Deniz Manzaralı, Dubleks, İmarlı…" class={ui.input} />
+        <p class={ui.hint}>İlan kartında ve özet şeridinde görünür.</p>
+      </div>
+    </div>
+    <div class="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+      {yesNo.map(([name, label]) => (
+        <div>
+          <label for={name} class={ui.label}>{label}</label>
+          <select id={name} name={name} class={ui.input}>
+            <option value="">Belirtilmedi</option>
+            <option value="1" selected={tri(name) === '1'}>Evet</option>
+            <option value="0" selected={tri(name) === '0'}>Hayır</option>
+          </select>
+        </div>
+      ))}
+    </div>
+    <div class="mt-5">
+      <label for="highlights" class={ui.label}>Öne çıkan özellikler</label>
+      <textarea id="highlights" name="highlights" rows="5" placeholder={'Her satıra bir özellik:\nEbeveyn banyosu\nKapalı otopark\nGüvenlik'} class={ui.textarea}>{highlights}</textarea>
+    </div>
+  </fieldset>
+
+  <fieldset class={group}>
+    <legend class={legend}>Mal sahibi ve yetkilendirme sözleşmesi</legend>
+    <p class="-mt-2 mb-4 text-sm text-muted">İlan yalnızca malikin yazılı yetkilendirmesiyle verilebilir. Bu bölüm sitede gösterilmez; yayın kontrol listesinde aranır.</p>
+    <div class={grid}>
+      <div>
+        <label for="ownerId" class={ui.label}>Mal sahibi</label>
+        <select id="ownerId" name="ownerId" class={ui.input} data-owner-select>
+          <option value="">Seçilmedi</option>
+          {owners.map((o) => <option value={o.id} selected={s('ownerId') === String(o.id)}>{o.name}{o.phone ? ` · ${o.phone}` : ''}</option>)}
+          <option value="new" selected={s('ownerId') === 'new'}>+ Yeni mal sahibi ekle…</option>
+        </select>
+      </div>
+      <div data-owner-new hidden={s('ownerId') !== 'new'}>
+        <label for="ownerName" class={ui.label}>Yeni mal sahibi: ad soyad</label>
+        <input id="ownerName" name="ownerName" maxlength="80" value={s('ownerName')} class={ui.input} />
+      </div>
+      <div data-owner-new hidden={s('ownerId') !== 'new'}>
+        <label for="ownerPhone" class={ui.label}>Yeni mal sahibi: telefon</label>
+        <input id="ownerPhone" name="ownerPhone" inputmode="tel" maxlength="30" value={s('ownerPhone')} class={ui.input} />
+      </div>
+    </div>
+    <div class={`${grid} mt-4`}>
+      <div>
+        <label for="contractStart" class={ui.label}>Sözleşme başlangıcı</label>
+        <input id="contractStart" name="contractStart" type="date" value={s('contractStart')} class={ui.input} />
+      </div>
+      <div>
+        <label for="contractEnd" class={ui.label}>Sözleşme bitişi</label>
+        <input id="contractEnd" name="contractEnd" type="date" value={s('contractEnd')} class={ui.input} />
+        <p class={ui.hint}>Bitişe 30 gün kala Özet ekranında hatırlatılır.</p>
+      </div>
+      <div>
+        <label for="contractExclusive" class={ui.label}>Yetki türü</label>
+        <select id="contractExclusive" name="contractExclusive" class={ui.input}>
+          <option value="">Belirtilmedi</option>
+          <option value="1" selected={tri('contractExclusive') === '1'}>Münhasır (tek yetkili)</option>
+          <option value="0" selected={tri('contractExclusive') === '0'}>Açık yetki</option>
+        </select>
+      </div>
+      <div>
+        <label for="commissionRate" class={ui.label}>Hizmet bedeli (%)</label>
+        <input id="commissionRate" name="commissionRate" inputmode="decimal" value={s('commissionRate') || (v.id ? '' : defaultCommission)} class={ui.input} />
+        <p class={ui.hint}>Ofis varsayılanı: %{defaultCommission}</p>
+      </div>
+      <div>
+        <label for="minPrice" class={ui.label}>En düşük kabul fiyatı (₺)</label>
+        <input id="minPrice" name="minPrice" inputmode="numeric" value={s('minPrice')} class={ui.input} data-numeric />
+        <p class={ui.hint}>Pazarlıkta inilebilecek alt sınır. Gizlidir.</p>
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset class={group}>
+    <legend class={legend}>Tapu ve EİDS</legend>
+    <div class={grid}>
+      <div>
+        <label for="propertyNo" class={ui.label}>Taşınmaz numarası</label>
+        <input id="propertyNo" name="propertyNo" maxlength="30" value={s('propertyNo')} class={ui.input} />
+        <p class={ui.hint}>EİDS'te ilan verirken girilen numara.</p>
+      </div>
+      <div class="grid grid-cols-3 gap-2 sm:col-span-1">
+        <div>
+          <label for="deedBlock" class={ui.label}>Ada</label>
+          <input id="deedBlock" name="deedBlock" maxlength="20" value={s('deedBlock')} class={ui.input} />
+        </div>
+        <div>
+          <label for="deedParcel" class={ui.label}>Parsel</label>
+          <input id="deedParcel" name="deedParcel" maxlength="20" value={s('deedParcel')} class={ui.input} />
+        </div>
+        <div>
+          <label for="deedUnit" class={ui.label}>B. bölüm</label>
+          <input id="deedUnit" name="deedUnit" maxlength="20" value={s('deedUnit')} class={ui.input} />
+        </div>
+      </div>
+      <div>
+        <label for="deedStatus" class={ui.label}>Tapu durumu</label>
+        <select id="deedStatus" name="deedStatus" class={ui.input}>
+          <option value="">Belirtilmedi</option>
+          {DEED_STATUSES.map((d) => <option value={d} selected={s('deedStatus') === d}>{d}</option>)}
+        </select>
+      </div>
+      <label class="flex items-center gap-3 self-end rounded-lg border border-line px-3.5 py-3 text-sm font-medium">
+        <input type="checkbox" name="eidsVerified" checked={v.eidsVerified === true || v.eidsVerified === 'on'} class="h-4 w-4 accent-navy-900" />
+        EİDS yetkisi alındı
+      </label>
+      <div>
+        <label for="eidsDate" class={ui.label}>EİDS yetki tarihi</label>
+        <input id="eidsDate" name="eidsDate" type="date" value={s('eidsDate')} class={ui.input} />
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset class={group}>
+    <legend class={legend}>Saha bilgisi</legend>
+    <div class={grid}>
+      <div>
+        <label for="keyHolder" class={ui.label}>Anahtar kimde</label>
+        <input id="keyHolder" name="keyHolder" maxlength="80" value={s('keyHolder')} placeholder="Ofiste, mal sahibinde, kapıcıda…" class={ui.input} />
+      </div>
+      <div>
+        <label for="tenantOccupied" class={ui.label}>Kiracılı mı</label>
+        <select id="tenantOccupied" name="tenantOccupied" class={ui.input}>
+          <option value="">Belirtilmedi</option>
+          <option value="1" selected={tri('tenantOccupied') === '1'}>Evet, kiracı oturuyor</option>
+          <option value="0" selected={tri('tenantOccupied') === '0'}>Hayır</option>
+        </select>
+      </div>
+      <div>
+        <label for="showingNote" class={ui.label}>Gösterim notu</label>
+        <input id="showingNote" name="showingNote" maxlength="300" value={s('showingNote')} placeholder="Hafta içi 18.00'den sonra, bir gün önce haber verilecek…" class={ui.input} />
+      </div>
+    </div>
+  </fieldset>
+
+  <fieldset class={group}>
+    <legend class={legend}>Yönetim</legend>
+    <div class="grid gap-4 sm:grid-cols-2">
+      {isSuper && staff && (
+        <div>
+          <label for="agentId" class={ui.label}>Portföy sorumlusu</label>
+          <select id="agentId" name="agentId" class={ui.input}>
+            {staff.filter((u) => u.active || String(u.id) === s('agentId')).map((u) => <option value={u.id} selected={s('agentId') ? s('agentId') === String(u.id) : u.id === Astro.locals.user!.id}>{u.name}{u.active ? '' : ' (pasif)'}</option>)}
+          </select>
+        </div>
+      )}
+      {isSuper && (
+        <label class="flex items-center gap-3 self-end rounded-lg border border-line px-3.5 py-3 text-sm font-medium">
+          <input type="checkbox" name="featured" checked={v.featured === true || v.featured === 'on'} class="h-4 w-4 accent-navy-900" />
+          Ana sayfada "Öne Çıkan Portföyler"de göster
+        </label>
+      )}
+      <div class="sm:col-span-2">
+        <label for="internalNote" class={ui.label}>İç not</label>
+        <textarea id="internalNote" name="internalNote" rows="3" maxlength="2000" placeholder="Mal sahibi, anahtar, pazarlık payı gibi notlar. Sitede gösterilmez." class={ui.textarea}>{s('internalNote')}</textarea>
+      </div>
+    </div>
+  </fieldset>
+
+  <div class="sticky bottom-0 -mx-4 flex gap-3 border-t border-line bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+    <button type="submit" class={ui.btn}>{submitLabel}</button>
+    <a href="/yonetim/portfoyler" class={ui.btnGhost}>Vazgeç</a>
+  </div>
+</form>
+
+<script is:inline>
+  // Harita bağlantısı → enlem / boylam
+  {
+    const box = document.querySelector('[data-geo]')
+    const input = box.querySelector('input')
+    const status = box.querySelector('[data-geo-status]')
+    const run = async () => {
+      if (!input.value.trim()) return
+      status.textContent = 'Konum alınıyor…'
+      status.classList.remove('text-red-700', 'text-emerald-700')
+      const res = await fetch('/yonetim/api/konum', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url: input.value }) }).catch(() => null)
+      const data = res ? await res.json().catch(() => ({})) : {}
+      if (res?.ok) {
+        document.querySelector('#lat').value = data.lat
+        document.querySelector('#lng').value = data.lng
+        status.textContent = `Konum alındı: ${data.lat}, ${data.lng}. Kaydetmeyi unutmayın.`
+        status.classList.add('text-emerald-700')
+      } else {
+        status.textContent = data.error || 'Konum alınamadı.'
+        status.classList.add('text-red-700')
+      }
+    }
+    box.querySelector('button').addEventListener('click', run)
+    input.addEventListener('paste', () => setTimeout(run))
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); run() } })
+  }
+  // "Yeni mal sahibi ekle" seçilince ad ve telefon alanları açılır.
+  {
+    const select = document.querySelector('[data-owner-select]')
+    const toggle = () => document.querySelectorAll('[data-owner-new]').forEach((el) => (el.hidden = select.value !== 'new'))
+    select.addEventListener('change', toggle)
+  }
+  // Fiyat ve metrekarede binlik ayraç; sunucu ayraçları kendisi temizler.
+  for (const el of document.querySelectorAll('[data-listing-form] [data-numeric]')) {
+    const fmt = () => { const d = el.value.replace(/\D/g, '').slice(0, 10); el.value = d ? Number(d).toLocaleString('tr-TR') : '' }
+    fmt()
+    el.addEventListener('input', fmt)
+  }
+</script>

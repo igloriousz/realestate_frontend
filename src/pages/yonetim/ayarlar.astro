@@ -1,0 +1,80 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro'
+import { adminApi, ui, type Settings } from '../../lib/admin'
+
+const { user, token } = Astro.locals
+if (user!.role !== 'superadmin') return Astro.redirect('/yonetim')
+let error: string | null = null
+let posted: Record<string, unknown> | null = null
+if (Astro.request.method === 'POST') {
+  posted = Object.fromEntries(await Astro.request.formData())
+  const r = await adminApi(token, '/settings', { method: 'PUT', json: posted })
+  if (r.ok) return Astro.redirect('/yonetim/ayarlar?m=ayarlar', 303)
+  error = r.error
+  Astro.response.status = 400
+}
+const res = await adminApi<{ settings: Settings }>(token, '/settings')
+const s = (k: keyof Settings) => String((posted ? posted[k] : res.ok ? res.data.settings[k] : '') ?? '')
+const group = `${ui.card} p-4 sm:p-6`
+---
+<AdminLayout title="Ayarlar" error={error ?? (res.ok ? null : res.error)}>
+  <form method="post" class="max-w-3xl space-y-5">
+    <fieldset class={group}>
+      <legend class="mb-4 text-base font-semibold">Ofis bilgileri</legend>
+      <p class="-mt-2 mb-4 text-sm text-muted">Sitenin alt bilgisinde ve ilan sayfalarında gösterilir.</p>
+      <div class="grid gap-4 sm:grid-cols-2">
+        <div>
+          <label for="companyTitle" class={ui.label}>İşletme unvanı</label>
+          <input id="companyTitle" name="companyTitle" maxlength="120" value={s('companyTitle')} class={ui.input} />
+          <p class={ui.hint}>Yetki belgesindeki unvanla aynı olmalı.</p>
+        </div>
+        <div>
+          <label for="licenseNo" class={ui.label}>Yetki belgesi numarası</label>
+          <input id="licenseNo" name="licenseNo" maxlength="40" value={s('licenseNo')} class={ui.input} />
+          <p class={ui.hint}>Mevzuat gereği her ilanda yer alır. Boşsa sitede gösterilmez.</p>
+        </div>
+        <div>
+          <label for="phone" class={ui.label}>Telefon</label>
+          <input id="phone" name="phone" inputmode="tel" value={s('phone')} placeholder="902121234567" class={ui.input} />
+        </div>
+        <div>
+          <label for="email" class={ui.label}>E-posta</label>
+          <input id="email" name="email" type="text" inputmode="email" maxlength="120" value={s('email')} class={ui.input} />
+        </div>
+        <div class="sm:col-span-2">
+          <label for="address" class={ui.label}>Adres</label>
+          <input id="address" name="address" maxlength="300" value={s('address')} class={ui.input} />
+        </div>
+      </div>
+    </fieldset>
+
+    <fieldset class={group}>
+      <legend class="mb-4 text-base font-semibold">Portföy varsayılanları</legend>
+      <div class="grid gap-4 sm:grid-cols-3">
+        <div>
+          <label for="defaultCommission" class={ui.label}>Hizmet bedeli (%)</label>
+          <input id="defaultCommission" name="defaultCommission" inputmode="decimal" value={s('defaultCommission')} class={ui.input} />
+          <p class={ui.hint}>Yeni portföyde önerilir; portföy bazında değiştirilebilir.</p>
+        </div>
+        <div>
+          <label for="watermarkText" class={ui.label}>Filigran yazısı</label>
+          <input id="watermarkText" name="watermarkText" maxlength="40" value={s('watermarkText')} class={ui.input} />
+        </div>
+        <div>
+          <label for="watermarkOpacity" class={ui.label}>Filigran görünürlüğü (%)</label>
+          <input id="watermarkOpacity" name="watermarkOpacity" type="number" min="10" max="80" step="5" value={s('watermarkOpacity')} class={ui.input} />
+          <p class={ui.hint}>10 çok silik, 80 belirgin. Yalnızca bundan sonra yüklenen fotoğraflara uygulanır.</p>
+        </div>
+      </div>
+    </fieldset>
+    <fieldset class={group}>
+      <legend class="mb-4 text-base font-semibold">Arama motorları (SEO)</legend>
+      <div>
+        <label for="googleVerification" class={ui.label}>Google Search Console doğrulama kodu</label>
+        <input id="googleVerification" name="googleVerification" maxlength="300" value={s('googleVerification')} placeholder="Search Console → HTML etiketi yöntemindeki kod" class={ui.input} />
+        <p class={ui.hint}>Search Console'da mülk eklerken "HTML etiketi" yöntemini seçin; verilen etiketi ya da içindeki kodu buraya yapıştırın. Kaydedince sitenin her sayfasına eklenir. Doğrulamadan sonra Search Console'a site haritası olarak <strong>/sitemap.xml</strong> adresini verin.</p>
+      </div>
+    </fieldset>
+    <button type="submit" class={ui.btn}>Ayarları kaydet</button>
+  </form>
+</AdminLayout>

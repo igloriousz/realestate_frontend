@@ -1,0 +1,53 @@
+---
+import '@fontsource-variable/plus-jakarta-sans'
+import '../../styles/global.css'
+import { FLASH, SESSION_COOKIE, adminApi, ui } from '../../lib/admin'
+
+let error: string | null = null
+let email = ''
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData()
+  email = String(form.get('email') ?? '')
+  const r = await adminApi<{ token: string; maxAge: number }>(undefined, '/login', { json: { email, password: String(form.get('password') ?? '') } })
+  if (r.ok) {
+    Astro.cookies.set(SESSION_COOKIE, r.data.token, { httpOnly: true, secure: Astro.url.protocol === 'https:', sameSite: 'lax', path: '/yonetim', maxAge: r.data.maxAge })
+    return Astro.redirect('/yonetim', 303)
+  }
+  error = r.error
+  Astro.response.status = r.status === 429 ? 429 : 401
+} else if (Astro.cookies.has(SESSION_COOKIE) && (await adminApi(Astro.cookies.get(SESSION_COOKIE)!.value, '/me')).ok) {
+  return Astro.redirect('/yonetim')
+}
+const flash = FLASH[Astro.url.searchParams.get('m') ?? '']
+---
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Giriş | NewLife Yönetim</title>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+  </head>
+  <body class="grid min-h-screen place-items-center bg-navy-900 px-4 py-10">
+    <main class="w-full max-w-sm rounded-2xl bg-white p-7 shadow-2xl sm:p-8">
+      <div>
+        <img src="/logo.webp" alt="NewLife Emlak" width="560" height="176" class="h-12 w-auto" />
+        <p class="mt-2 text-sm text-muted">Yönetim paneli</p>
+      </div>
+      {error && <p role="alert" class="mt-6 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>}
+      {!error && flash && <p role="status" class="mt-6 rounded-lg bg-surface px-4 py-3 text-sm">{flash}</p>}
+      <form method="post" class="mt-6 space-y-4">
+        <div>
+          <label for="email" class={ui.label}>E-posta</label>
+          <input id="email" name="email" type="text" inputmode="email" autocomplete="username" required value={email} autofocus class={ui.input} />
+        </div>
+        <div>
+          <label for="password" class={ui.label}>Şifre</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" required class={ui.input} />
+        </div>
+        <button type="submit" class={`${ui.btn} w-full`}>Giriş yap</button>
+      </form>
+    </main>
+  </body>
+</html>

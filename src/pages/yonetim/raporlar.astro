@@ -1,0 +1,72 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro'
+import { adminApi, ui } from '../../lib/admin'
+import { formatNumber } from '../../lib/format'
+
+const { user, token } = Astro.locals
+const isSuper = user!.role === 'superadmin'
+const gun = Astro.url.searchParams.get('gun') ?? ''
+type Row = { id: number; name: string; active: boolean; live: number; pending: number; sold: number; rented: number; volume: number; commission: number; avgDays: number | null; leads: number; won: number; lost: number; showings: number }
+const res = await adminApi<{ days: number | null; rows: Row[] }>(token, `/reports?days=${encodeURIComponent(gun)}`)
+const rows = res.ok ? res.data.rows : []
+const sum = (k: 'live' | 'pending' | 'sold' | 'rented' | 'volume' | 'commission' | 'leads' | 'won' | 'lost' | 'showings') => rows.reduce((a, r) => a + r[k], 0)
+const rate = (won: number, total: number) => (total ? `%${Math.round((won / total) * 100)}` : '–')
+const money = (n: number) => (n ? `₺${formatNumber(Math.round(n))}` : '–')
+const periods = [['', 'Tüm zamanlar'], ['30', 'Son 30 gün'], ['90', 'Son 90 gün'], ['365', 'Son 1 yıl']]
+const th = 'px-3 py-2.5 text-right text-xs font-semibold text-muted first:text-left'
+const td = 'px-3 py-3 text-right tabular-nums first:text-left'
+---
+<AdminLayout title="Raporlar" error={res.ok ? null : res.error}>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <p class="max-w-2xl text-sm text-muted">{isSuper ? 'Danışman bazında ofis özeti.' : 'Kendi rakamlarınız.'} Aktif portföy bugünkü durumdur; kapanışlar, talepler ve gösterimler seçilen döneme göre sayılır.</p>
+    <nav aria-label="Dönem" class="flex flex-wrap gap-1 rounded-lg bg-white p-1 ring-1 ring-line">
+      {periods.map(([v, label]) => <a href={v ? `?gun=${v}` : '/yonetim/raporlar'} aria-current={gun === v ? 'true' : undefined} class:list={['rounded-md px-3 py-1.5 text-sm font-medium', gun === v ? 'bg-navy-900 text-white' : 'hover:bg-surface']}>{label}</a>)}
+    </nav>
+  </div>
+
+  <ul class="mt-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+    {[
+      ['Aktif portföy', formatNumber(sum('live'))],
+      ['Kapanan işlem', formatNumber(sum('sold') + sum('rented'))],
+      ['Satış hacmi', money(sum('volume'))],
+      ['Alınan hizmet bedeli', money(sum('commission'))],
+    ].map(([label, value]) => (
+      <li class={`${ui.card} px-4 py-4`}>
+        <span class="text-xs font-semibold text-muted">{label}</span>
+        <span class="mt-1 block text-2xl font-bold tabular-nums tracking-tight">{value}</span>
+      </li>
+    ))}
+  </ul>
+
+  <div class={`${ui.card} mt-5 overflow-x-auto`}>
+    <table class="w-full min-w-[820px] text-sm">
+      <thead class="border-b border-line">
+        <tr>
+          <th class={th}>Danışman</th><th class={th}>Aktif</th><th class={th}>Hazırlanan</th><th class={th}>Satılan</th><th class={th}>Kiralanan</th>
+          <th class={th}>Satış hacmi</th><th class={th}>Hizmet bedeli</th><th class={th}>Ort. süre</th><th class={th}>Talep</th><th class={th}>Kazanılan</th><th class={th}>Dönüşüm</th><th class={th}>Gösterim</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-line">
+        {rows.map((r) => (
+          <tr class:list={[!r.active && 'text-muted']}>
+            <td class={`${td} font-semibold`}>{isSuper ? <a href={`/yonetim/portfoyler?danisman=${r.id}`} class="hover:underline">{r.name}</a> : r.name}{!r.active && ' (pasif)'}</td>
+            <td class={td}>{r.live}</td><td class={td}>{r.pending}</td><td class={td}>{r.sold}</td><td class={td}>{r.rented}</td>
+            <td class={td}>{money(r.volume)}</td><td class={td}>{money(r.commission)}</td><td class={td}>{r.avgDays === null ? '–' : `${r.avgDays} gün`}</td>
+            <td class={td}>{r.leads}</td><td class={td}>{r.won}</td><td class={td}>{rate(r.won, r.leads)}</td><td class={td}>{r.showings}</td>
+          </tr>
+        ))}
+        {rows.length === 0 && <tr><td colspan="12" class="px-3 py-10 text-center text-muted">Gösterilecek veri yok.</td></tr>}
+      </tbody>
+      {rows.length > 1 && (
+        <tfoot class="border-t-2 border-line font-semibold">
+          <tr>
+            <td class={td}>Toplam</td><td class={td}>{sum('live')}</td><td class={td}>{sum('pending')}</td><td class={td}>{sum('sold')}</td><td class={td}>{sum('rented')}</td>
+            <td class={td}>{money(sum('volume'))}</td><td class={td}>{money(sum('commission'))}</td><td class={td}></td>
+            <td class={td}>{sum('leads')}</td><td class={td}>{sum('won')}</td><td class={td}>{rate(sum('won'), sum('leads'))}</td><td class={td}>{sum('showings')}</td>
+          </tr>
+        </tfoot>
+      )}
+    </table>
+  </div>
+  <p class={ui.hint}>Hazırlanan: taslak ve onay bekleyen. Ort. süre: ilk yayından kapanışa geçen gün. Dönüşüm: kazanılan talep / toplam talep.</p>
+</AdminLayout>

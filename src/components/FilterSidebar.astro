@@ -1,0 +1,235 @@
+---
+import ChevronDown from '@lucide/astro/icons/chevron-down'
+import SlidersHorizontal from '@lucide/astro/icons/sliders-horizontal'
+import Search from '@lucide/astro/icons/search'
+import type { Facets } from '../lib/api'
+import { CATEGORY_LABEL, TYPE_LABEL } from '../lib/format'
+import { DATE_OPTIONS, MULTI_FILTERS, YES_NO_FILTERS, countActive, type FilterValues } from '../lib/filters'
+
+interface Props {
+  values: FilterValues
+  /** Seçeneklerin ilan sayıları. null ise (API hatası) tüm seçenekler sayısız gösterilir. */
+  facets: Facets | null
+}
+const { values: v, facets } = Astro.props
+
+/** Seçeneğin ilan sayısı; sayılar yoksa undefined. */
+const count = (facet: string, value: string) => (facets ? (facets[facet]?.[value] ?? 0) : undefined)
+/** İlanı olmayan seçenek gösterilmez; seçili olan, kaldırılabilsin diye kalır. */
+const visible = (facet: string, value: string, selected: boolean) => selected || count(facet, value) !== 0
+const total = (facet: string) => (facets ? Object.values(facets[facet] ?? {}).reduce((a, b) => a + b, 0) : undefined)
+
+const typeOptions = Object.entries(TYPE_LABEL).filter(([value]) => visible('type', value, v.tip === value))
+const categoryOptions = Object.entries(CATEGORY_LABEL).filter(([value]) => visible('category', value, v.kategori === value))
+const multi = MULTI_FILTERS.map((f) => ({
+  ...f,
+  options: f.options.filter((o) => visible(f.api, o.value, v.multi[f.name].includes(o.value))),
+})).filter((f) => f.options.length > 0)
+const yesNo = YES_NO_FILTERS.map((f) => ({
+  ...f,
+  options: [{ value: '1', label: f.yes }, { value: '0', label: f.no }].filter((o) => visible(f.api, o.value, v.yesNo[f.name] === o.value)),
+})).filter((f) => f.options.length > 0)
+
+// İl → ilçe → ilan sayısı. Sayılar yoksa (API hatası) adres filtresi boş kalır.
+const cities = new Map<string, Map<string, number>>()
+const trSort = (a: string, b: string) => a.localeCompare(b, 'tr')
+for (const key of Object.keys(facets?.location ?? {}).sort(trSort)) {
+  const [city, district] = key.split('/')
+  cities.set(city, (cities.get(city) ?? new Map()).set(district, facets!.location[key]))
+}
+if (v.il && !cities.has(v.il)) cities.set(v.il, new Map())
+if (v.il && v.ilce && !cities.get(v.il)!.has(v.ilce)) cities.get(v.il)!.set(v.ilce, 0)
+const cityCount = (c: string) => [...cities.get(c)!.values()].reduce((a, b) => a + b, 0)
+const active = countActive(v)
+
+const section = 'group/sec border-b border-line'
+const summary = 'flex cursor-pointer list-none items-center justify-between py-3.5 text-sm font-semibold [&::-webkit-details-marker]:hidden'
+const input = 'h-10 w-full min-w-0 rounded-lg border border-line bg-white px-2.5 text-[13px] outline-none transition-colors placeholder:text-muted/70 focus:border-brand-500'
+const selectCls = `${input} appearance-none pr-8`
+const check = 'flex cursor-pointer items-center gap-2.5 rounded-md px-1 py-1.5 text-sm hover:bg-surface'
+const box = 'h-4 w-4 shrink-0 accent-navy-900'
+const num = 'ml-auto text-xs tabular-nums text-muted'
+---
+<details data-filters open class="group/all rounded-2xl border border-line bg-white">
+  <summary class="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-base font-semibold lg:pointer-events-none [&::-webkit-details-marker]:hidden">
+    <span class="flex items-center gap-2.5">
+      <SlidersHorizontal size={18} />Filtreler
+      {active > 0 && <span class="grid h-5 min-w-5 place-items-center rounded-full bg-brand-500 px-1.5 text-[11px] font-bold text-white">{active}</span>}
+    </span>
+    <ChevronDown size={18} class="transition-transform group-open/all:rotate-180 lg:hidden" />
+  </summary>
+
+  <form id="filtreler" action="/portfoyler" method="get" data-filter-form class="border-t border-line px-5 pb-5">
+    <fieldset class={`${section} py-4`}>
+      <legend class="sr-only">İlan tipi</legend>
+      <div class="grid grid-cols-2 gap-1 rounded-xl bg-surface p-1 text-center text-[13px] font-semibold">
+        {[['', 'Tümü'], ...typeOptions].map(([value, label]) => (
+          <label class="cursor-pointer rounded-lg px-2 py-2 transition-colors has-checked:bg-navy-900 has-checked:text-white has-focus-visible:outline-2 has-focus-visible:outline-brand-500">
+            <input type="radio" name="tip" value={value} checked={v.tip === value} class="sr-only" />{label}
+            {value && facets && <span class="ml-1 text-[11px] font-medium opacity-60">{count('type', value)}</span>}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+
+    <details class={section} open>
+      <summary class={summary}>Emlak Türü<ChevronDown size={16} class="transition-transform group-open/sec:rotate-180" /></summary>
+      <div class="pb-4">
+        {[['', 'Tümü'], ...categoryOptions].map(([value, label]) => (
+          <label class={check}>
+            <input type="radio" name="kategori" value={value} checked={v.kategori === value} class={box} />{label}
+            {facets && <span class={num}>{value ? count('category', value) : total('category')}</span>}
+          </label>
+        ))}
+      </div>
+    </details>
+
+    <details class={section} open>
+      <summary class={summary}>Adres<ChevronDown size={16} class="transition-transform group-open/sec:rotate-180" /></summary>
+      <div class="space-y-2 pb-4">
+        <div class="relative">
+          <select name="il" aria-label="İl" class={selectCls} data-city>
+            <option value="">İl</option>
+            {[...cities.keys()].map((c) => <option value={c} selected={v.il === c}>{c} ({cityCount(c)})</option>)}
+          </select>
+          <ChevronDown size={16} class="pointer-events-none absolute right-3 top-3" />
+        </div>
+        <div class="relative">
+          <select name="ilce" aria-label="İlçe" class={`${selectCls} disabled:bg-surface disabled:text-muted`} data-district disabled={!v.il}>
+            <option value="">İlçe</option>
+            {[...(cities.get(v.il) ?? [])].map(([d, n]) => <option value={d} selected={v.ilce === d}>{d} ({n})</option>)}
+          </select>
+          <ChevronDown size={16} class="pointer-events-none absolute right-3 top-3" />
+        </div>
+      </div>
+    </details>
+
+    <details class={section} open>
+      <summary class={summary}>Fiyat (₺)<ChevronDown size={16} class="transition-transform group-open/sec:rotate-180" /></summary>
+      <div class="flex items-center gap-2 pb-4">
+        <input name="fiyat_min" value={v.fiyat_min} inputmode="numeric" placeholder="min" aria-label="En düşük fiyat" class={input} data-numeric />
+        <span class="text-muted">–</span>
+        <input name="fiyat_max" value={v.fiyat_max} inputmode="numeric" placeholder="max" aria-label="En yüksek fiyat" class={input} data-numeric />
+      </div>
+    </details>
+
+    <details class={section} open>
+      <summary class={summary}>m²<ChevronDown size={16} class="transition-transform group-open/sec:rotate-180" /></summary>
+      <div class="flex items-center gap-2 pb-4">
+        <input name="m2_min" value={v.m2_min} inputmode="numeric" placeholder="min" aria-label="En küçük alan" class={input} data-numeric />
+        <span class="text-muted">–</span>
+        <input name="m2_max" value={v.m2_max} inputmode="numeric" placeholder="max" aria-label="En büyük alan" class={input} data-numeric />
+      </div>
+    </details>
+
+    {multi.map((f) => (
+      <details class={section} open={f.open || v.multi[f.name].length > 0}>
+        <summary class={summary}>
+          <span>{f.label}{v.multi[f.name].length > 0 && <span class="ml-1.5 text-brand-700">({v.multi[f.name].length})</span>}</span>
+          <ChevronDown size={16} class="transition-transform group-open/sec:rotate-180" />
+        </summary>
+        <div class:list={['pb-4', f.options.length > 6 && 'max-h-44 overflow-y-auto pr-1']}>
+          {f.options.map((o) => (
+            <label class={check}>
+              <input type="checkbox" name={f.name} value={o.value} checked={v.multi[f.name].includes(o.value)} class={box} />{o.label}
+              {facets && <span class={num}>{count(f.api, o.value)}</span>}
+            </label>
+          ))}
+        </div>
+      </details>
+    ))}
+
+    {yesNo.length > 0 && <details class={section} open={Object.values(v.yesNo).some(Boolean)}>
+      <summary class={summary}>Özellikler<ChevronDown size={16} class="transition-transform group-open/sec:rotate-180" /></summary>
+      <div class="space-y-2 pb-4">
+        {yesNo.map((f) => (
+          <label class="flex items-center justify-between gap-3 text-sm">
+            {f.label}
+            <span class="relative w-[118px] shrink-0">
+              <select name={f.name} class={`${selectCls} h-9`}>
+                <option value="">Farketmez</option>
+                {f.options.map((o) => (
+                  <option value={o.value} selected={v.yesNo[f.name] === o.value}>{o.label}{facets && ` (${count(f.api, o.value)})`}</option>
+                ))}
+              </select>
+              <ChevronDown size={14} class="pointer-events-none absolute right-2.5 top-2.5" />
+            </span>
+          </label>
+        ))}
+      </div>
+    </details>}
+
+    <details class={section} open={!!v.tarih}>
+      <summary class={summary}>İlan Tarihi<ChevronDown size={16} class="transition-transform group-open/sec:rotate-180" /></summary>
+      <div class="pb-4">
+        {[{ value: '', label: 'Tümü' }, ...DATE_OPTIONS].map((o) => (
+          <label class={check}><input type="radio" name="tarih" value={o.value} checked={v.tarih === o.value} class={box} />{o.label}</label>
+        ))}
+      </div>
+    </details>
+
+    <details class={section} open={!!v.q}>
+      <summary class={summary}>Kelime ile Filtrele<ChevronDown size={16} class="transition-transform group-open/sec:rotate-180" /></summary>
+      <div class="pb-4">
+        <input name="q" value={v.q} maxlength="80" placeholder="Örn. deniz manzaralı" aria-label="Kelime" class={input} />
+        <p class="mt-1.5 text-xs text-muted">İlan başlığı ve açıklamasında aranır.</p>
+      </div>
+    </details>
+
+    <label class="mt-4 flex cursor-pointer items-center gap-2.5 text-[13px] text-muted">
+      <input type="checkbox" data-auto class={box} />Seçtikçe sonuç getir
+    </label>
+    <div class="sticky bottom-3 mt-4 flex gap-2">
+      <button type="submit" class="flex h-11 flex-1 items-center justify-center gap-2 rounded-xl bg-navy-900 text-sm font-semibold text-white shadow-lg shadow-navy-900/20 transition-colors hover:bg-navy-800">
+        <Search size={17} />Ara
+      </button>
+      {active > 0 && <a href="/portfoyler" class="grid h-11 place-items-center rounded-xl border border-line bg-white px-4 text-sm font-semibold transition-colors hover:border-navy-700/40">Temizle</a>}
+    </div>
+  </form>
+</details>
+
+<script is:inline define:vars={{ cities: Object.fromEntries([...cities].map(([c, ds]) => [c, [...ds]])) }}>
+  (() => {
+    const panel = document.querySelector('[data-filters]')
+    const form = panel.querySelector('[data-filter-form]')
+    // Telefonda panel kapalı başlar; masaüstünde hep açık kalır.
+    const desktop = matchMedia('(min-width: 1024px)')
+    if (!desktop.matches) panel.open = false
+    desktop.addEventListener('change', (e) => { if (e.matches) panel.open = true })
+
+    // İl değişince ilçe listesini yenile.
+    const city = form.querySelector('[data-city]')
+    const district = form.querySelector('[data-district]')
+    city.addEventListener('change', () => {
+      district.replaceChildren(new Option('İlçe', ''), ...(cities[city.value] ?? []).map(([d, n]) => new Option(`${d} (${n})`, d)))
+      district.disabled = !city.value
+    })
+
+    // Sayı alanları: yalnızca rakam, binlik ayraçlı gösterim.
+    const fmt = (el) => { const d = el.value.replace(/\D/g, '').slice(0, 12); el.value = d ? Number(d).toLocaleString('tr-TR') : '' }
+    form.querySelectorAll('[data-numeric]').forEach((el) => { fmt(el); el.addEventListener('input', () => fmt(el)) })
+
+    // "Seçtikçe sonuç getir" tercihi tarayıcıda saklanır.
+    const auto = form.querySelector('[data-auto]')
+    try { auto.checked = localStorage.getItem('nl-auto') === '1' } catch {}
+    auto.addEventListener('change', () => { try { localStorage.setItem('nl-auto', auto.checked ? '1' : '0') } catch {} })
+    form.addEventListener('change', (e) => {
+      if (e.target === auto || !auto.checked || e.target.matches('[data-numeric], [name=q]')) return
+      form.requestSubmit()
+    })
+
+    // Gönderirken: boş alanları adres çubuğuna taşıma, sayılardaki ayraçları at.
+    form.addEventListener('submit', () => {
+      form.querySelectorAll('[data-numeric]').forEach((el) => (el.value = el.value.replace(/\D/g, '')))
+      for (const el of form.elements) if (el.name && !el.value && el.type !== 'checkbox') el.disabled = true
+      const sort = document.querySelector('select[form=filtreler]')
+      if (sort && !sort.value) sort.disabled = true
+    })
+    // Geri tuşuyla dönülünce alanlar devre dışı kalmasın.
+    addEventListener('pageshow', (e) => {
+      if (!e.persisted) return
+      for (const el of form.elements) if (el !== district || city.value) el.disabled = false
+      form.querySelectorAll('[data-numeric]').forEach(fmt)
+    })
+  })()
+</script>

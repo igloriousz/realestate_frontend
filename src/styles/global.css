@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --color-navy-950: #0c1322;
+  --color-navy-900: #121b2d;
+  --color-navy-800: #1b2740;
+  --color-navy-700: #2a3856;
+  --color-brand-400: #ff6259;
+  --color-brand-500: #e30a0a;
+  --color-brand-600: #c40808;
+  --color-brand-700: #a30606;
+  --color-ink: #141c2b;
+  --color-muted: #5b6475;
+  --color-line: #e7e9ee;
+  --color-surface: #f6f7f9;
+}
+
+@layer base {
+  html { scroll-behavior: smooth; }
+  body { @apply bg-white font-sans text-ink antialiased; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-brand-500; }
+  select { @apply cursor-pointer; }
+}

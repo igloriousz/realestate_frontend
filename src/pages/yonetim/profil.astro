@@ -1,0 +1,54 @@
+---
+import AdminLayout from '../../layouts/AdminLayout.astro'
+import AvatarUpload from '../../components/admin/AvatarUpload.astro'
+import { adminApi, ui } from '../../lib/admin'
+
+const { user, token } = Astro.locals
+let error: string | null = null
+let posted: Record<string, unknown> | null = null
+if (Astro.request.method === 'POST') {
+  posted = Object.fromEntries(await Astro.request.formData())
+  const r = await adminApi(token, '/me', { method: 'PUT', json: posted })
+  if (r.ok) return Astro.redirect('/yonetim/profil?m=kaydedildi', 303)
+  error = r.error
+  Astro.response.status = 400
+}
+const s = (k: 'name' | 'title' | 'phone') => String((posted ? posted[k] : user![k]) ?? '')
+---
+<AdminLayout title="Profilim" error={error}>
+  <div class={`${ui.card} max-w-3xl p-4 sm:p-6`}>
+    <AvatarUpload userId={user!.id} photo={user!.photo} />
+    <form method="post" class="mt-6 grid gap-4 sm:grid-cols-2">
+      <div>
+        <label for="name" class={ui.label}>Ad soyad</label>
+        <input id="name" name="name" required minlength="2" maxlength="80" value={s('name')} class={ui.input} />
+      </div>
+      <div>
+        <label for="title" class={ui.label}>Unvan</label>
+        <input id="title" name="title" maxlength="60" value={s('title')} class={ui.input} />
+      </div>
+      <div>
+        <label for="phone" class={ui.label}>Telefon</label>
+        <input id="phone" name="phone" inputmode="tel" value={s('phone')} placeholder="905551234567" class={ui.input} />
+        <p class={ui.hint}>Ülke koduyla, yalnızca rakam. Sitede ve WhatsApp bağlantısında kullanılır.</p>
+      </div>
+      <div>
+        <label for="email" class={ui.label}>E-posta</label>
+        <input id="email" value={user!.email ?? ''} disabled class={ui.input} />
+        <p class={ui.hint}>E-postayı yalnızca süper yönetici değiştirebilir.</p>
+      </div>
+      <fieldset class="grid gap-4 border-t border-line pt-5 sm:col-span-2 sm:grid-cols-2">
+        <legend class="sr-only">Şifre değiştir</legend>
+        <div>
+          <label for="currentPassword" class={ui.label}>Mevcut şifre</label>
+          <input id="currentPassword" name="currentPassword" type="password" autocomplete="current-password" class={ui.input} />
+        </div>
+        <div>
+          <label for="newPassword" class={ui.label}>Yeni şifre</label>
+          <input id="newPassword" name="newPassword" type="password" minlength="8" autocomplete="new-password" placeholder="Değiştirmeyecekseniz boş bırakın" class={ui.input} />
+        </div>
+      </fieldset>
+      <div class="sm:col-span-2"><button type="submit" class={ui.btn}>Kaydet</button></div>
+    </form>
+  </div>
+</AdminLayout>

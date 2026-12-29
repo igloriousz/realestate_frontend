@@ -1,0 +1,135 @@
+---
+import '@fontsource-variable/plus-jakarta-sans'
+import '../styles/global.css'
+import Menu from '@lucide/astro/icons/menu'
+import Phone from '@lucide/astro/icons/phone'
+import Mail from '@lucide/astro/icons/mail'
+import MapPin from '@lucide/astro/icons/map-pin'
+import Logo from '../components/Logo.astro'
+import { getSite } from '../lib/api'
+import { formatPhone } from '../lib/format'
+
+interface Props {
+  title?: string
+  description?: string
+  /** Header hero görselinin üstünde şeffaf dursun (ana sayfa). */
+  overlay?: boolean
+  /** Sağ üstteki buton. Varsayılan: Portföy Ekle. */
+  cta?: { href: string; label: string }
+  /** Arama motorlarına bildirilecek asıl adres (yol + sorgu). Verilmezse sayfanın yolu, sorgusuz. */
+  canonical?: string
+  /** Paylaşımda görünecek görselin yolu. */
+  image?: string
+  /** Arama sonuçlarında çıkmaması gereken sayfalar (çok filtreli aramalar, bulunamayan ilan). */
+  noindex?: boolean
+  /** schema.org yapılandırılmış verisi. */
+  jsonLd?: Record<string, unknown>[]
+  ogType?: 'website' | 'article'
+}
+const {
+  title,
+  description = 'Satılık ve kiralık konut, iş yeri ve arsa portföyleri. NewLife Emlak ile size en uygun yaşam alanını keşfedin.',
+  overlay = false,
+  cta = { href: '/#iletisim', label: 'Portföy Ekle' },
+  canonical,
+  image = '/images/hero-1280.webp',
+  noindex = false,
+  jsonLd = [],
+  ogType = 'website',
+} = Astro.props
+const site = await getSite()
+const origin = Astro.url.origin
+const canonicalUrl = origin + (canonical ?? Astro.url.pathname)
+const imageUrl = image.startsWith('http') ? image : origin + image
+const fullTitle = title ? `${title} | NewLife Emlak` : 'NewLife Emlak | Hayalinizdeki Evi Birlikte Bulalım'
+const nav = [
+  { href: '/', label: 'Ana Sayfa' },
+  { href: '/portfoyler', label: 'Portföyler' },
+  { href: '/#hakkimizda', label: 'Hakkımızda' },
+  { href: '/#hizmetler', label: 'Hizmetler' },
+  { href: '/#iletisim', label: 'İletişim' },
+]
+---
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={canonicalUrl} />
+    <meta name="robots" content={noindex ? 'noindex, follow' : 'index, follow, max-image-preview:large'} />
+    {site.googleVerification && <meta name="google-site-verification" content={site.googleVerification} />}
+    <meta property="og:type" content={ogType} />
+    <meta property="og:site_name" content={site.companyTitle} />
+    <meta property="og:locale" content="tr_TR" />
+    <meta property="og:title" content={title ?? fullTitle} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:image" content={imageUrl} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content={title ?? fullTitle} />
+    <meta name="twitter:description" content={description} />
+    <meta name="twitter:image" content={imageUrl} />
+    {jsonLd.map((data) => <script type="application/ld+json" set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />)}
+    <meta name="theme-color" content="#121b2d" />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <slot name="head" />
+  </head>
+  <body class="flex min-h-screen flex-col">
+    <header class:list={['z-30 w-full', overlay ? 'absolute inset-x-0 top-0 text-white' : 'border-b border-line bg-white text-ink']}>
+      <div class="mx-auto flex h-[72px] max-w-[1200px] items-center justify-between gap-6 px-5 lg:px-8">
+        <Logo light={overlay} />
+        <nav class="hidden items-center gap-9 text-[15px] font-medium lg:flex" aria-label="Ana menü">
+          {nav.map((n) => <a href={n.href} class:list={['transition-colors', overlay ? 'hover:text-brand-400' : 'hover:text-brand-700']}>{n.label}</a>)}
+        </nav>
+        <div class="flex items-center gap-4">
+          <a href={cta.href} class="hidden rounded-xl bg-navy-900 px-6 py-2.5 text-[15px] font-semibold text-white shadow-sm ring-1 ring-white/10 transition-colors hover:bg-navy-800 sm:block">{cta.label}</a>
+          <details class="group relative lg:hidden">
+            <summary class:list={['grid h-10 w-10 cursor-pointer list-none place-items-center rounded-full [&::-webkit-details-marker]:hidden', overlay ? 'hover:bg-white/10' : 'hover:bg-surface']} aria-label="Menü">
+              <Menu size={26} />
+            </summary>
+            <nav class="absolute right-0 top-12 w-56 rounded-xl bg-white p-2 text-ink shadow-xl ring-1 ring-black/5" aria-label="Mobil menü">
+              {nav.map((n) => <a href={n.href} class="block rounded-lg px-4 py-2.5 text-[15px] font-medium hover:bg-surface">{n.label}</a>)}
+              <a href={cta.href} class="mt-1 block rounded-lg bg-navy-900 px-4 py-2.5 text-center text-[15px] font-semibold text-white sm:hidden">{cta.label}</a>
+            </nav>
+          </details>
+        </div>
+      </div>
+    </header>
+
+    <main class="flex-1">
+      <slot />
+    </main>
+
+    <footer class="mt-20 bg-navy-900 text-white/80">
+      <div class="mx-auto grid max-w-[1200px] gap-10 px-5 py-14 md:grid-cols-[1.4fr_1fr_1fr] lg:px-8">
+        <div id="hakkimizda" class="scroll-mt-24">
+          <Logo light />
+          <p class="mt-5 max-w-sm text-sm leading-relaxed">
+            NewLife Emlak; satılık ve kiralık konut, iş yeri ve arsa portföyleriyle, alım satım sürecinin her adımında şeffaf ve güvenilir danışmanlık sunar.
+          </p>
+        </div>
+        <div>
+          <h2 class="text-sm font-semibold uppercase tracking-widest text-white">Portföyler</h2>
+          <ul class="mt-4 space-y-2.5 text-sm">
+            <li><a href="/portfoyler?tip=satilik" class="hover:text-brand-400">Satılık</a></li>
+            <li><a href="/portfoyler?tip=kiralik" class="hover:text-brand-400">Kiralık</a></li>
+            <li><a href="/portfoyler?tip=gunluk" class="hover:text-brand-400">Günlük Kiralık</a></li>
+          </ul>
+        </div>
+        <div id="iletisim" class="scroll-mt-24">
+          <h2 class="text-sm font-semibold uppercase tracking-widest text-white">İletişim</h2>
+          <ul class="mt-4 space-y-3 text-sm">
+            {site.phone && <li class="flex items-center gap-2.5"><Phone size={16} class="shrink-0 text-brand-400" /><a href={`tel:+${site.phone}`} class="hover:text-brand-400">{formatPhone(site.phone)}</a></li>}
+            {site.email && <li class="flex items-center gap-2.5"><Mail size={16} class="shrink-0 text-brand-400" /><a href={`mailto:${site.email}`} class="break-all hover:text-brand-400">{site.email}</a></li>}
+            <li class="flex items-start gap-2.5"><MapPin size={16} class="mt-0.5 shrink-0 text-brand-400" />{site.address || 'İstanbul, Türkiye'}</li>
+          </ul>
+        </div>
+      </div>
+      <div class="border-t border-white/10 py-5 text-center text-xs text-white/50">© {new Date().getFullYear()} {site.companyTitle}. Tüm hakları saklıdır.{site.licenseNo && <span class="mt-1 block sm:ml-2 sm:mt-0 sm:inline">Taşınmaz Ticareti Yetki Belgesi No: {site.licenseNo}</span>}</div>
+    </footer>
+
+  </body>
+</html>

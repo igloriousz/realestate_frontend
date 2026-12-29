@@ -1,0 +1,61 @@
+---
+import FileText from '@lucide/astro/icons/file-text'
+import Upload from '@lucide/astro/icons/upload'
+import Trash from '@lucide/astro/icons/trash'
+import { formatDateTime, type Showing } from '../../lib/admin'
+
+interface Props {
+  showings: Showing[]
+  /** Talep ekranında portföy adı, portföy ekranında müşteri adı öne çıkar. */
+  showListing?: boolean
+}
+const { showings, showListing = false } = Astro.props
+---
+{showings.length > 0 ? (
+  <ul class="mt-3 divide-y divide-line rounded-lg border border-line" data-showings>
+    {showings.map((s) => (
+      <li class="px-3.5 py-3 text-sm">
+        <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-1">
+          <div class="min-w-0">
+            <p class="font-semibold">
+              {showListing
+                ? <a href={`/yonetim/portfoyler/${s.listingId}`} class="hover:underline">{s.listingTitle}</a>
+                : s.leadId ? <a href={`/yonetim/talepler/${s.leadId}`} class="hover:underline">{s.customerName}</a> : s.customerName}
+            </p>
+            <p class="text-xs text-muted">{formatDateTime(s.shownAt)}{s.agentName ? ` · ${s.agentName}` : ''}</p>
+          </div>
+          <div class="flex items-center gap-1" data-showing={s.id}>
+            {s.hasDoc && <a href={`/yonetim/api/belge/gosterim/${s.id}`} target="_blank" rel="noopener" class="inline-flex h-8 items-center gap-1.5 rounded-md px-2 text-xs font-semibold hover:bg-surface"><FileText size={14} />Belge</a>}
+            <label class="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 text-xs font-semibold hover:bg-surface" title="İmzalı yer gösterme belgesini yükle">
+              <Upload size={14} />{s.hasDoc ? 'Değiştir' : 'Belge yükle'}
+              <input type="file" accept="application/pdf,image/jpeg,image/png,image/webp" class="sr-only" />
+            </label>
+            <form method="post" onsubmit="return confirm('Bu gösterim kaydı silinsin mi?')">
+              <input type="hidden" name="_action" value="showing-delete" />
+              <input type="hidden" name="showingId" value={s.id} />
+              <button type="submit" class="grid h-8 w-8 place-items-center rounded-md text-red-700 hover:bg-red-50" aria-label="Gösterim kaydını sil"><Trash size={14} /></button>
+            </form>
+          </div>
+        </div>
+        {s.result && <p class="mt-1.5 whitespace-pre-line text-ink/85">{s.result}</p>}
+      </li>
+    ))}
+  </ul>
+) : (
+  <p class="mt-3 text-sm text-muted">Henüz gösterim kaydı yok.</p>
+)}
+
+<script is:inline>
+  // Yer gösterme belgesi yükleme
+  for (const box of document.querySelectorAll('[data-showings] [data-showing]')) {
+    box.querySelector('input[type=file]').addEventListener('change', async (e) => {
+      const file = e.target.files[0]
+      if (!file) return
+      const body = new FormData()
+      body.append('file', file)
+      const res = await fetch(`/yonetim/api/belge/gosterim/${box.dataset.showing}`, { method: 'POST', body }).catch(() => null)
+      if (res?.ok) return location.reload()
+      alert((res && (await res.json().catch(() => ({}))).error) || 'Belge yüklenemedi.')
+    })
+  }
+</script>

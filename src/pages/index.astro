@@ -1,0 +1,128 @@
+---
+import House from '@lucide/astro/icons/house'
+import Building from '@lucide/astro/icons/building'
+import Layers from '@lucide/astro/icons/layers'
+import HousePlus from '@lucide/astro/icons/house-plus'
+import Blocks from '@lucide/astro/icons/blocks'
+import KeyRound from '@lucide/astro/icons/key-round'
+import ArrowRight from '@lucide/astro/icons/arrow-right'
+import ShieldCheck from '@lucide/astro/icons/shield-check'
+import UsersRound from '@lucide/astro/icons/users-round'
+import MapPin from '@lucide/astro/icons/map-pin'
+import Headset from '@lucide/astro/icons/headset'
+import Layout from '../layouts/Layout.astro'
+import ListingCard from '../components/ListingCard.astro'
+import SearchForm from '../components/SearchForm.astro'
+import { getListings, getLocations, getSite, safe } from '../lib/api'
+
+const [featured, locations] = await Promise.all([
+  safe(getListings({ featured: '1', limit: '4' }), []),
+  safe(getLocations(), []),
+])
+
+const site = await getSite()
+const origin = Astro.url.origin
+// Arama motorları için: işletme ve site arama kutusu
+const jsonLd = [
+  {
+    '@context': 'https://schema.org', '@type': 'RealEstateAgent', '@id': `${origin}/#ofis`, name: site.companyTitle, url: origin, image: `${origin}/images/hero-1280.webp`,
+    ...(site.phone ? { telephone: `+${site.phone}` } : {}), ...(site.email ? { email: site.email } : {}),
+    ...(site.address ? { address: { '@type': 'PostalAddress', streetAddress: site.address, addressCountry: 'TR' } } : {}),
+  },
+  {
+    '@context': 'https://schema.org', '@type': 'WebSite', name: site.companyTitle, url: origin, inLanguage: 'tr',
+    potentialAction: { '@type': 'SearchAction', target: `${origin}/portfoyler?q={search_term_string}`, 'query-input': 'required name=search_term_string' },
+  },
+]
+const categories = [
+  { slug: 'konut', label: 'Konut', Icon: House },
+  { slug: 'isyeri', label: 'İşyeri', Icon: Building },
+  { slug: 'arsa', label: 'Arsa', Icon: Layers },
+  { slug: 'villa', label: 'Villa', Icon: HousePlus },
+  { slug: 'proje', label: 'Proje', Icon: Blocks },
+  { slug: 'diger', label: 'Diğer', Icon: KeyRound },
+]
+const trust = [
+  { title: 'Güvenilir Hizmet', text: 'Şeffaf ve güvenli süreç.', Icon: ShieldCheck },
+  { title: 'Uzman Ekip', text: 'Deneyimli danışman kadrosu.', Icon: UsersRound },
+  { title: 'Geniş Portföy', text: 'Her ihtiyaca uygun seçenekler.', Icon: MapPin },
+  { title: 'Size Özel Destek', text: 'Her adımda yanınızdayız.', Icon: Headset },
+]
+---
+<Layout overlay canonical="/" jsonLd={jsonLd}>
+  <link slot="head" rel="preload" as="image" href="/images/hero-1280.webp" imagesrcset="/images/hero-768.webp 768w, /images/hero-1280.webp 1280w, /images/hero-1920.webp 1920w" imagesizes="100vw" fetchpriority="high" />
+
+  <section class="relative isolate overflow-hidden bg-navy-950 text-white">
+    <img
+      src="/images/hero-1280.webp"
+      srcset="/images/hero-768.webp 768w, /images/hero-1280.webp 1280w, /images/hero-1920.webp 1920w"
+      sizes="100vw" width="1920" height="915" alt="" fetchpriority="high" decoding="async"
+      class="absolute inset-0 -z-10 h-full w-full object-cover object-center"
+    />
+    <div class="absolute inset-0 -z-10 bg-gradient-to-r from-navy-950/85 via-navy-950/45 to-navy-950/10"></div>
+    <div class="absolute inset-x-0 top-0 -z-10 h-40 bg-gradient-to-b from-navy-950/60 to-transparent"></div>
+
+    <div class="mx-auto max-w-[1200px] px-5 pb-12 pt-32 lg:px-8">
+      <p class="flex items-center gap-6 text-[15px] font-medium tracking-[0.2em]">
+        NEWLIFE EMLAK <span class="h-0.5 w-12 bg-brand-500"></span>
+      </p>
+      <h1 class="mt-4 text-[2.5rem] font-bold leading-[1.12] tracking-tight sm:text-5xl lg:text-[3.25rem]">
+        Hayalinizdeki<br />Evi Birlikte Bulalım
+      </h1>
+      <p class="mt-5 max-w-[30rem] text-lg leading-relaxed text-white/90 sm:text-xl">
+        Satılık ve kiralık konut, iş yeri ve arsa portföylerimizi inceleyin, size en uygun yaşam alanını keşfedin.
+      </p>
+      <div class="mt-10 max-w-[1030px] text-ink">
+        <SearchForm locations={locations.data} />
+      </div>
+    </div>
+  </section>
+
+  <section class="mx-auto max-w-[1200px] px-5 pt-10 lg:px-8" aria-label="Kategoriler">
+    <ul class="mx-auto grid max-w-[960px] grid-cols-3 gap-4 sm:gap-6 md:grid-cols-6 md:gap-10">
+      {categories.map(({ slug, label, Icon }) => (
+        <li>
+          <a href={`/portfoyler?kategori=${slug}`} class="flex flex-col items-center gap-2 rounded-2xl bg-surface py-4 text-[15px] font-semibold transition hover:-translate-y-0.5 hover:bg-white hover:shadow-[0_12px_28px_-10px_rgb(16_24_40/0.25)]">
+            <Icon size={34} stroke-width={1.5} />
+            {label}
+          </a>
+        </li>
+      ))}
+    </ul>
+  </section>
+
+  <section class="mx-auto max-w-[1200px] px-5 pt-16 lg:px-8">
+    <div class="flex items-end justify-between gap-4">
+      <div>
+        <span class="block h-0.5 w-10 bg-brand-500"></span>
+        <h2 class="mt-4 text-3xl font-semibold tracking-tight">Öne Çıkan Portföyler</h2>
+      </div>
+      <a href="/portfoyler" class="group mb-1 flex shrink-0 items-center gap-2 text-[15px] font-medium hover:text-brand-700">
+        Tüm Portföyleri Gör <ArrowRight size={18} class="transition-transform group-hover:translate-x-1" />
+      </a>
+    </div>
+    {featured.data.length > 0 ? (
+      <div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+        {featured.data.map((l) => <ListingCard listing={l} />)}
+      </div>
+    ) : (
+      <p class="mt-8 rounded-2xl bg-surface px-6 py-10 text-center text-muted">
+        {featured.failed ? 'Portföyler şu anda yüklenemiyor. Lütfen biraz sonra tekrar deneyin.' : 'Henüz öne çıkan portföy yok.'}
+      </p>
+    )}
+  </section>
+
+  <section id="hizmetler" class="mx-auto max-w-[1200px] scroll-mt-24 px-5 pt-16 lg:px-8" aria-label="Neden NewLife Emlak">
+    <ul class="grid gap-y-6 rounded-2xl bg-surface px-6 py-8 sm:grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-line">
+      {trust.map(({ title, text, Icon }) => (
+        <li class="flex items-center gap-4 lg:justify-center lg:px-4">
+          <Icon size={38} stroke-width={1.5} class="shrink-0 text-brand-600" />
+          <div>
+            <h3 class="font-semibold">{title}</h3>
+            <p class="mt-0.5 text-sm text-muted">{text}</p>
+          </div>
+        </li>
+      ))}
+    </ul>
+  </section>
+</Layout>

@@ -1,0 +1,217 @@
+---
+import Bell from '@lucide/astro/icons/bell'
+import Check from '@lucide/astro/icons/check'
+import MapPin from '@lucide/astro/icons/map-pin'
+import Pencil from '@lucide/astro/icons/pencil'
+import Plus from '@lucide/astro/icons/plus'
+import RotateCcw from '@lucide/astro/icons/rotate-ccw'
+import Trash from '@lucide/astro/icons/trash'
+import X from '@lucide/astro/icons/x'
+import AdminLayout from '../../layouts/AdminLayout.astro'
+import {
+  APPOINTMENT_STATUS_LABEL, APPOINTMENT_TYPE_LABEL, REMIND_LABEL, adminApi, dayKey, formatDayLong, formatTime, isoToLocal, localToIso, todayTr, ui,
+  type AdminUser, type Appointment, type AppointmentType, type Lead,
+} from '../../lib/admin'
+
+const { user, token } = Astro.locals
+const isSuper = user!.role === 'superadmin'
+const sp = Astro.url.searchParams
+const past = sp.get('gorunum') === 'gecmis'
+const danisman = sp.get('danisman') ?? ''
+const editId = Number(sp.get('duzenle')) || 0
+let error: string | null = null
+let v: Record<string, unknown> | null = null
+
+if (Astro.request.method === 'POST') {
+  const form = await Astro.request.formData()
+  const action = String(form.get('_action') ?? 'kaydet')
+  const id = Number(form.get('id')) || 0
+  if (action === 'kaydet') {
+    v = Object.fromEntries(form)
+    const json = { ...v, startsAt: localToIso(v.startsAt), remindMinutes: form.getAll('remind').map(Number) }
+    const r = await adminApi(token, id ? `/appointments/${id}` : '/appointments', { method: id ? 'PUT' : 'POST', json })
+    if (r.ok) return Astro.redirect('/yonetim/ajanda?m=randevu', 303)
+    error = r.error
+  } else if (action === 'sil') {
+    const r = await adminApi(token, `/appointments/${id}`, { method: 'DELETE' })
+    if (r.ok) return Astro.redirect('/yonetim/ajanda?m=randevusil', 303)
+    error = r.error
+  } else if (['yapildi', 'iptal', 'planli'].includes(action)) {
+    const r = await adminApi<{ showingCreated: boolean }>(token, `/appointments/${id}/status`, { json: { status: action, result: form.get('result') } })
+    if (r.ok) return Astro.redirect(`/yonetim/ajanda?m=${action === 'yapildi' ? (r.data.showingCreated ? 'randevugosterim' : 'randevuyapildi') : action === 'iptal' ? 'randevuiptal' : 'randevuacildi'}`, 303)
+    error = r.error
+  }
+  if (error) Astro.response.status = 400
+}
+
+// Yaklaşan: bugünün başından itibaren planlı olanlar. Geçmiş: son 90 günden bu yana, yaklaşanlar dışında kalan her şey
+// (saati geçenler ile yapıldı/iptal denmiş ileri tarihli randevular).
+const startOfToday = new Date(`${todayTr()}T00:00:00+03:00`)
+const query: Record<string, string> = past
+  ? { from: new Date(+startOfToday - 90 * 86_400_000).toISOString(), order: 'desc', agent: danisman }
+  : { from: startOfToday.toISOString(), status: 'planli', agent: danisman }
+const [list, portfolios, leadList, staff, editing] = await Promise.all([
+  adminApi<{ items: Appointment[] }>(token, `/appointments?${new URLSearchParams(query)}`),
+  adminApi<{ items: { id: number; title: string }[] }>(token, '/listings'),
+  adminApi<{ items: Lead[] }>(token, '/leads'),
+  isSuper ? adminApi<{ items: AdminUser[] }>(token, '/users') : null,
+  editId ? adminApi<{ item: Appointment }>(token, `/appointments/${editId}`) : null,
+])
+const all = list.ok ? list.data.items : []
+const items = past ? all.filter((a) => a.status !== 'planli' || +new Date(a.startsAt) < +startOfToday) : all
+const edit = editing?.ok ? editing.data.item : null
+// Form değerleri: hatalı gönderim > düzenlenen kayıt > boş
+const f = (k: string) => String(v?.[k] ?? (edit ? ({ ...edit, startsAt: isoToLocal(edit.startsAt) } as Record<string, unknown>)[k] ?? '' : ''))
+const reminds = v ? [] : (edit?.remindMinutes ?? [1440, 60])
+const days = [...new Set(items.map((a) => dayKey(a.startsAt)))].map((d) => ({ day: d, items: items.filter((a) => dayKey(a.startsAt) === d) }))
+const today = todayTr()
+const tomorrow = dayKey(Date.now() + 86_400_000)
+const dayTitle = (d: string) => (d === today ? `Bugün · ${formatDayLong(d)}` : d === tomorrow ? `Yarın · ${formatDayLong(d)}` : formatDayLong(d))
+const openLeads = leadList.ok ? leadList.data.items.filter((l) => !['kazanildi', 'kaybedildi'].includes(l.status)) : []
+const statusStyle = { planli: 'bg-sky-100 text-sky-800', yapildi: 'bg-emerald-100 text-emerald-800', iptal: 'bg-slate-100 text-slate-600' }
+const tab = (on: boolean) => ['rounded-lg px-4 py-2 text-sm font-semibold', on ? 'bg-navy-900 text-white' : 'text-muted hover:text-ink']
+---
+<AdminLayout title="Ajanda" error={error ?? (list.ok ? null : list.error)}>
+  <div class="flex flex-wrap items-center justify-between gap-3">
+    <nav class="inline-flex rounded-xl border border-line bg-white p-1" aria-label="Görünüm">
+      <a href={`/yonetim/ajanda${danisman ? `?danisman=${danisman}` : ''}`} class:list={tab(!past)}>Yaklaşan</a>
+      <a href={`/yonetim/ajanda?gorunum=gecmis${danisman ? `&danisman=${danisman}` : ''}`} class:list={tab(past)}>Geçmiş ve kapananlar</a>
+    </nav>
+    {staff?.ok && (
+      <form method="get" class="flex gap-2">
+        {past && <input type="hidden" name="gorunum" value="gecmis" />}
+        <select name="danisman" aria-label="Danışman" class={`${ui.input} w-auto`}>
+          <option value="">Tüm danışmanlar</option>
+          {staff.data.items.map((u) => <option value={u.id} selected={danisman === String(u.id)}>{u.name}</option>)}
+        </select>
+        <button type="submit" class={ui.btnGhost}>Filtrele</button>
+      </form>
+    )}
+  </div>
+
+  <details id="form" class={`${ui.card} group mt-4`} open={!!error || !!edit}>
+    <summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-3.5 text-sm font-semibold sm:px-5 [&::-webkit-details-marker]:hidden">
+      {edit ? <Fragment><Pencil size={16} />Randevuyu düzenle</Fragment> : <Fragment><Plus size={17} />Randevu ekle</Fragment>}
+    </summary>
+    <form method="post" action="/yonetim/ajanda" class="grid gap-4 border-t border-line p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-4">
+      <input type="hidden" name="id" value={edit?.id ?? f('id')} />
+      <div>
+        <label for="type" class={ui.label}>Tür</label>
+        <select id="type" name="type" class={ui.input}>
+          {(Object.keys(APPOINTMENT_TYPE_LABEL) as AppointmentType[]).map((t) => <option value={t} selected={f('type') === t}>{APPOINTMENT_TYPE_LABEL[t]}</option>)}
+        </select>
+      </div>
+      <div>
+        <label for="startsAt" class={ui.label}>Tarih ve saat</label>
+        <input id="startsAt" name="startsAt" type="datetime-local" required value={f('startsAt')} class={ui.input} />
+      </div>
+      <div>
+        <label for="listingId" class={ui.label}>Portföy</label>
+        <select id="listingId" name="listingId" class={ui.input}>
+          <option value="">Portföy yok</option>
+          {portfolios.ok && portfolios.data.items.map((p) => <option value={p.id} selected={f('listingId') === String(p.id)}>{p.title}</option>)}
+        </select>
+      </div>
+      <div>
+        <label for="leadId" class={ui.label}>Talep (müşteri)</label>
+        <select id="leadId" name="leadId" class={ui.input}>
+          <option value="">Talep yok</option>
+          {openLeads.map((l) => <option value={l.id} selected={f('leadId') === String(l.id)}>{l.name}</option>)}
+        </select>
+      </div>
+      <div>
+        <label for="customerName" class={ui.label}>Müşteri adı</label>
+        <input id="customerName" name="customerName" maxlength="80" value={f('customerName')} placeholder="Talep seçtiyseniz boş bırakabilirsiniz" class={ui.input} />
+      </div>
+      <div>
+        <label for="title" class={ui.label}>Başlık</label>
+        <input id="title" name="title" maxlength="120" value={f('title')} placeholder="Boş bırakılırsa otomatik yazılır" class={ui.input} />
+      </div>
+      <div class:list={[isSuper ? '' : 'sm:col-span-2']}>
+        <label for="location" class={ui.label}>Yer</label>
+        <input id="location" name="location" maxlength="200" value={f('location')} placeholder="Buluşma yeri" class={ui.input} />
+      </div>
+      {staff?.ok && (
+        <div>
+          <label for="agentId" class={ui.label}>Danışman</label>
+          <select id="agentId" name="agentId" class={ui.input}>
+            {staff.data.items.filter((u) => u.active).map((u) => <option value={u.id} selected={f('agentId') ? f('agentId') === String(u.id) : u.id === user!.id}>{u.name}</option>)}
+          </select>
+        </div>
+      )}
+      <fieldset class="sm:col-span-2 lg:col-span-4">
+        <legend class={ui.label}>Hatırlatma (telefon bildirimi)</legend>
+        <div class="flex flex-wrap gap-2">
+          {REMIND_LABEL.map(([m, label]) => (
+            <label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-line bg-white px-3 py-2 text-sm has-checked:border-navy-900 has-checked:bg-navy-900 has-checked:text-white">
+              <input type="checkbox" name="remind" value={m} checked={reminds.includes(m)} class="sr-only" />{label}
+            </label>
+          ))}
+        </div>
+        <p class={ui.hint}>Bildirim, danışmanın telefonundaki uygulamadan gelir. Uygulama randevuyu ilk açılışında alır.</p>
+      </fieldset>
+      <div class="sm:col-span-2 lg:col-span-4">
+        <label for="note" class={ui.label}>Not</label>
+        <textarea id="note" name="note" rows="2" maxlength="1000" class={ui.textarea}>{f('note')}</textarea>
+      </div>
+      <div class="flex gap-2 sm:col-span-2 lg:col-span-4">
+        <button type="submit" name="_action" value="kaydet" class={ui.btn}>{edit ? 'Değişiklikleri kaydet' : 'Randevuyu ekle'}</button>
+        {edit && <a href="/yonetim/ajanda" class={ui.btnGhost}>Vazgeç</a>}
+      </div>
+    </form>
+  </details>
+
+  {days.length === 0 && <p class={`${ui.card} mt-5 px-5 py-10 text-center text-sm text-muted`}>{past ? 'Son 90 günde geçmiş ya da kapanmış randevu yok.' : 'Yaklaşan randevu yok. Yukarıdan ekleyebilirsiniz.'}</p>}
+
+  {days.map((g) => (
+    <section class="mt-6">
+      <h2 class:list={['mb-2 text-sm font-semibold', g.day === today ? 'text-brand-700' : 'text-muted']}>{dayTitle(g.day)}</h2>
+      <ul class={`${ui.card} divide-y divide-line`}>
+        {g.items.map((a) => (
+          <li class="flex flex-col gap-3 px-4 py-3.5 sm:px-5 md:flex-row md:items-center">
+            <div class="flex min-w-0 flex-1 gap-4">
+              <span class="w-12 shrink-0 pt-0.5 text-base font-bold tabular-nums">{formatTime(a.startsAt)}</span>
+              <div class="min-w-0">
+                <p class="flex flex-wrap items-center gap-2 font-semibold">
+                  <span class:list={[a.status === 'iptal' && 'line-through text-muted']}>{a.title}</span>
+                  {a.status !== 'planli' && <span class:list={['rounded-full px-2 py-0.5 text-[11px]', statusStyle[a.status]]}>{APPOINTMENT_STATUS_LABEL[a.status]}</span>}
+                  {a.status === 'planli' && +new Date(a.startsAt) < Date.now() && <span class="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] text-amber-800">Saati geçti</span>}
+                </p>
+                <p class="mt-0.5 flex flex-wrap gap-x-3 gap-y-0.5 text-[13px] text-muted">
+                  <span>{APPOINTMENT_TYPE_LABEL[a.type]}</span>
+                  {a.customerName && <span>{a.customerName}{a.leadPhone ? ` · ${a.leadPhone}` : ''}</span>}
+                  {a.listingId && <a href={`/yonetim/portfoyler/${a.listingId}`} class="underline-offset-2 hover:underline">{a.listingTitle}</a>}
+                  {a.location && <span class="inline-flex items-center gap-1"><MapPin size={13} />{a.location}</span>}
+                  {isSuper && <span>{a.agentName}</span>}
+                </p>
+                {a.note && <p class="mt-1 text-[13px]">{a.note}</p>}
+                {a.status === 'planli' && a.remindMinutes.length > 0 && (
+                  <p class="mt-1 inline-flex items-center gap-1.5 text-xs text-muted"><Bell size={12} />{a.remindMinutes.map((m) => REMIND_LABEL.find(([x]) => x === m)?.[1]).join(', ')}</p>
+                )}
+              </div>
+            </div>
+            <form method="post" action="/yonetim/ajanda" class="flex shrink-0 flex-wrap gap-2">
+              <input type="hidden" name="id" value={a.id} />
+              {a.status === 'planli' ? (
+                <Fragment>
+                  <button type="submit" name="_action" value="yapildi" class={`${ui.btnGhost} h-9 px-3`}><Check size={15} />Yapıldı</button>
+                  <a href={`/yonetim/ajanda?duzenle=${a.id}#form`} class={`${ui.btnGhost} h-9 px-3`} aria-label="Düzenle"><Pencil size={15} /></a>
+                  <button type="submit" name="_action" value="iptal" class={`${ui.btnGhost} h-9 px-3`} aria-label="İptal et"><X size={15} /></button>
+                </Fragment>
+              ) : (
+                <button type="submit" name="_action" value="planli" class={`${ui.btnGhost} h-9 px-3`}><RotateCcw size={15} />Yeniden planla</button>
+              )}
+              <button type="submit" name="_action" value="sil" class={`${ui.btnDanger} h-9 px-3`} aria-label="Sil" data-confirm="Bu randevu silinsin mi?"><Trash size={15} /></button>
+            </form>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ))}
+</AdminLayout>
+
+<script>
+  for (const b of document.querySelectorAll<HTMLButtonElement>('button[data-confirm]')) {
+    b.addEventListener('click', (e) => { if (!confirm(b.dataset.confirm)) e.preventDefault() })
+  }
+</script>
