@@ -10,7 +10,8 @@ let values: Record<string, unknown> = { listingType: 'satilik', category: 'konut
 if (Astro.request.method === 'POST') {
   values = Object.fromEntries(await Astro.request.formData())
   const r = await adminApi<ListingDetail>(token, '/listings', { json: values })
-  if (r.ok) return Astro.redirect(`/yonetim/portfoyler/${r.data.listing.id}?m=olusturuldu#fotograflar`, 303)
+  // Sunucu aynı taslağı ikinci kez açmaz; o durumda var olan kayıt döner.
+  if (r.ok) return Astro.redirect(`/yonetim/portfoyler/${r.data.listing.id}?m=${(r.data as { existing?: boolean }).existing ? 'zatenvar' : 'olusturuldu'}#fotograflar`, 303)
   error = r.error
   Astro.response.status = 400
 }

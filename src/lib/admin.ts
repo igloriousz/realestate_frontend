@@ -101,6 +101,7 @@ export const ui = {
 export const FLASH: Record<string, string> = {
   kaydedildi: 'Değişiklikler kaydedildi.',
   olusturuldu: 'Portföy kaydedildi. Şimdi aşağıdaki "Fotoğraf ekle" düğmesiyle fotoğrafları yükleyin.',
+  zatenvar: 'Bu portföy az önce kaydedilmişti; ikinci bir kopya açılmadı, aynı kayıt güncellendi. Fotoğrafları buradan ekleyebilirsiniz.',
   asama: 'Portföyün aşaması güncellendi.',
   silindi: 'Taslak silindi.',
   personel: 'Kişi kaydedildi.',

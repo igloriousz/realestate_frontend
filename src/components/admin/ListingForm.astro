@@ -372,6 +372,18 @@ const grid = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3'
     const toggle = () => document.querySelectorAll('[data-owner-new]').forEach((el) => (el.hidden = select.value !== 'new'))
     select.addEventListener('change', toggle)
   }
+  // Kaydet düğmesi ilk basışta kilitlenir; çift dokunuş iki kayıt açmasın.
+  {
+    const form = document.querySelector('[data-listing-form]')
+    form.addEventListener('submit', () => {
+      const btn = form.querySelector('button[type=submit]')
+      // Kilit bir sonraki adımda konur ki düğmenin değeri formla birlikte gitsin.
+      setTimeout(() => { btn.disabled = true; btn.textContent = 'Kaydediliyor…' })
+    })
+    // Geri tuşuyla dönülürse düğme yeniden açılır.
+    const label = form.querySelector('button[type=submit]').textContent
+    addEventListener('pageshow', () => { const btn = form.querySelector('button[type=submit]'); btn.disabled = false; btn.textContent = label })
+  }
   // Fiyat ve metrekarede binlik ayraç; sunucu ayraçları kendisi temizler.
   for (const el of document.querySelectorAll('[data-listing-form] [data-numeric]')) {
     const fmt = () => { const d = el.value.replace(/\D/g, '').slice(0, 10); el.value = d ? Number(d).toLocaleString('tr-TR') : '' }
