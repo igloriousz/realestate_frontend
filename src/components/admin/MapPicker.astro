@@ -1,0 +1,122 @@
+---
+// Haritadan konum seçme: haritaya dokunulur ya da iğne sürüklenir; enlem ve boylam kendiliğinden dolar.
+// Harita OpenStreetMap'tir: ücretsizdir, anahtar ya da hesap gerektirmez.
+import Crosshair from '@lucide/astro/icons/crosshair'
+import MapPin from '@lucide/astro/icons/map-pin'
+import { ui } from '../../lib/admin'
+
+interface Props { lat: string; lng: string }
+const { lat, lng } = Astro.props
+const has = lat !== '' && lng !== ''
+---
+<div data-map-picker data-lat={lat} data-lng={lng}>
+  <p class={ui.label}>Haritadaki yeri</p>
+  <p class="mb-2 text-sm text-muted">Haritayı kaydırıp yakınlaştırın, sonra portföyün olduğu yere <strong>dokunun</strong>. Kırmızı iğneyi sürükleyerek düzeltebilirsiniz.</p>
+  <div class="flex flex-wrap gap-2">
+    <button type="button" data-map-city class={ui.btnGhost}><MapPin size={16} />İl ve ilçeye git</button>
+    <button type="button" data-map-here class={ui.btnGhost}><Crosshair size={16} />Şu an bulunduğum yer</button>
+    <button type="button" data-map-clear class={ui.btnDanger} hidden={!has}>Konumu kaldır</button>
+  </div>
+  <div data-map class="mt-3 h-80 w-full overflow-hidden rounded-xl border border-line bg-surface" role="application" aria-label="Konum seçme haritası"></div>
+  <p data-map-status class:list={['mt-2 text-sm font-medium', has ? 'text-emerald-700' : 'text-muted']}>
+    {has ? '✓ Konum seçili. Değiştirmek için haritada başka bir yere dokunun.' : 'Henüz konum seçilmedi. Seçmezseniz sitede harita gösterilmez.'}
+  </p>
+  <p class={ui.hint}>Sitede tam adres değil, yaklaşık konum gösterilir.</p>
+</div>
+
+<script>
+  import L from 'leaflet'
+  import 'leaflet/dist/leaflet.css'
+
+  const TURKEY: [number, number] = [39.0, 35.2]
+  for (const root of document.querySelectorAll<HTMLElement>('[data-map-picker]')) {
+    const latInput = document.querySelector<HTMLInputElement>('#lat')!
+    const lngInput = document.querySelector<HTMLInputElement>('#lng')!
+    const status = root.querySelector<HTMLElement>('[data-map-status]')!
+    const clearBtn = root.querySelector<HTMLButtonElement>('[data-map-clear]')!
+    const say = (text: string, tone: 'ok' | 'bad' | 'muted' = 'muted') => {
+      status.textContent = text
+      status.className = `mt-2 text-sm font-medium ${tone === 'ok' ? 'text-emerald-700' : tone === 'bad' ? 'text-red-700' : 'text-muted'}`
+    }
+    const start = root.dataset.lat && root.dataset.lng ? ([Number(root.dataset.lat), Number(root.dataset.lng)] as [number, number]) : null
+    const map = L.map(root.querySelector<HTMLElement>('[data-map]')!, { scrollWheelZoom: false }).setView(start ?? TURKEY, start ? 15 : 6)
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>' }).addTo(map)
+    // Sayfa kayarken harita yanlışlıkla yakınlaşmasın: tekerlek, haritaya bir kez tıklandıktan sonra çalışır.
+    map.on('focus', () => map.scrollWheelZoom.enable())
+    map.on('blur', () => map.scrollWheelZoom.disable())
+
+    // İğne: paketleyiciyle sorun çıkaran hazır resim yerine çizim.
+    const icon = L.divIcon({
+      className: '',
+      iconSize: [34, 44],
+      iconAnchor: [17, 42],
+      html: '<svg width="34" height="44" viewBox="0 0 34 44"><path d="M17 43C17 43 32 27.5 32 16.5A15 15 0 0 0 2 16.5C2 27.5 17 43 17 43Z" fill="#e30a0a" stroke="#fff" stroke-width="2.5"/><circle cx="17" cy="16.5" r="5.5" fill="#fff"/></svg>',
+    })
+    let marker: L.Marker | null = null
+    const round = (n: number) => Math.round(n * 1e6) / 1e6
+    const set = (lat: number, lng: number, message = '✓ Konum seçildi. En alttaki düğmeyle kaydetmeyi unutmayın.') => {
+      latInput.value = String(round(lat))
+      lngInput.value = String(round(lng))
+      if (marker) marker.setLatLng([lat, lng])
+      else {
+        marker = L.marker([lat, lng], { icon, draggable: true, autoPan: true }).addTo(map)
+        marker.on('dragend', () => { const p = marker!.getLatLng(); set(p.lat, p.lng) })
+      }
+      clearBtn.hidden = false
+      say(message, 'ok')
+    }
+    if (start) set(start[0], start[1], '✓ Konum seçili. Değiştirmek için haritada başka bir yere dokunun.')
+    map.on('click', (e) => set(e.latlng.lat, e.latlng.lng))
+
+    clearBtn.addEventListener('click', () => {
+      latInput.value = ''
+      lngInput.value = ''
+      if (marker) { marker.remove(); marker = null }
+      clearBtn.hidden = true
+      say('Konum kaldırıldı. Kaydedince sitede harita gösterilmez.')
+    })
+
+    // İl ve ilçe alanlarındaki yere git (ücretsiz OpenStreetMap adres araması). İğne koymaz; yalnızca haritayı oraya taşır.
+    const goToCity = async (silent = false) => {
+      const city = document.querySelector<HTMLInputElement>('#city')?.value.trim() ?? ''
+      const district = document.querySelector<HTMLInputElement>('#district')?.value.trim() ?? ''
+      if (!city && !district) { if (!silent) say('Önce yukarıdaki il ve ilçe kutularını doldurun.', 'bad'); return }
+      if (!silent) say('Aranıyor…')
+      try {
+        const q = new URLSearchParams({ format: 'json', limit: '1', countrycodes: 'tr', q: [district, city, 'Türkiye'].filter(Boolean).join(', ') })
+        const res = await fetch(`https://nominatim.openstreetmap.org/search?${q}`, { headers: { 'Accept-Language': 'tr' } })
+        const [hit] = (await res.json()) as { lat: string; lon: string }[]
+        if (!hit) throw new Error('yok')
+        map.setView([Number(hit.lat), Number(hit.lon)], district ? 13 : 10)
+        if (!silent) say(marker ? '✓ Konum seçili. Değiştirmek için haritada başka bir yere dokunun.' : 'Harita bu bölgeye getirildi. Şimdi portföyün olduğu yere dokunun.', marker ? 'ok' : 'muted')
+      } catch {
+        if (!silent) say('Bu il/ilçe haritada bulunamadı. Haritayı elle kaydırıp yere dokunabilirsiniz.', 'bad')
+      }
+    }
+    root.querySelector('[data-map-city]')!.addEventListener('click', () => goToCity())
+    // Konum yokken il/ilçe yazılınca harita kendiliğinden o bölgeye gider.
+    for (const id of ['#city', '#district']) document.querySelector(id)?.addEventListener('change', () => { if (!marker) goToCity(true) })
+    if (!start) goToCity(true)
+
+    root.querySelector('[data-map-here]')!.addEventListener('click', () => {
+      if (!navigator.geolocation) return say('Bu cihaz konum paylaşımını desteklemiyor.', 'bad')
+      say('Konumunuz alınıyor…')
+      navigator.geolocation.getCurrentPosition(
+        (p) => { map.setView([p.coords.latitude, p.coords.longitude], 17); set(p.coords.latitude, p.coords.longitude) },
+        () => say('Konum alınamadı. Tarayıcıda konum iznini verdiğinizden emin olun ya da haritadan seçin.', 'bad'),
+        { enableHighAccuracy: true, timeout: 12000 },
+      )
+    })
+
+    // Harita gizli bir sekmede açıldıysa görünür olduğunda boyutunu yeniden hesaplar.
+    new ResizeObserver(() => map.invalidateSize()).observe(root.querySelector('[data-map]')!)
+    // Harita bağlantısından ya da elle girilen koordinat da iğneyi taşır.
+    const fromInputs = () => {
+      const lat = Number(latInput.value.replace(',', '.')), lng = Number(lngInput.value.replace(',', '.'))
+      if (latInput.value && lngInput.value && Number.isFinite(lat) && Number.isFinite(lng)) { map.setView([lat, lng], 15); set(lat, lng) }
+    }
+    latInput.addEventListener('change', fromInputs)
+    lngInput.addEventListener('change', fromInputs)
+    root.addEventListener('map:refresh', fromInputs)
+  }
+</script>

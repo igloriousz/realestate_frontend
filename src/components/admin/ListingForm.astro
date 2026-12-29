@@ -3,6 +3,7 @@ import { DEED_STATUSES, ui, type AdminUser, type Owner } from '../../lib/admin'
 import { CATEGORY_LABEL, TYPE_LABEL } from '../../lib/format'
 import { HEATING_OPTIONS, ROOM_OPTIONS } from '../../lib/filters'
 import FeaturePicker from './FeaturePicker.astro'
+import MapPicker from './MapPicker.astro'
 import RichEditor from './RichEditor.astro'
 
 interface Props {
@@ -131,25 +132,28 @@ const grid = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3'
         <input id="address" name="address" maxlength="300" value={s('address')} class={ui.input} />
         <p class={ui.hint}>Sitede gösterilmez, yalnızca panelde.</p>
       </div>
-      <div class="sm:col-span-2 lg:col-span-3" data-geo>
-        <label for="mapLink" class={ui.label}>Haritadaki yeri</label>
-        <div class="flex gap-2">
-          <input id="mapLink" inputmode="url" placeholder="Google Haritalar'da yeri bulun, Paylaş → Bağlantıyı kopyala deyip buraya yapıştırın" class={ui.input} />
-          <button type="button" class={`${ui.btnGhost} shrink-0`}>Konumu al</button>
-        </div>
-        <p class={ui.hint} data-geo-status>{s('lat') && s('lng') ? `Konum kayıtlı (${s('lat')}, ${s('lng')}). Değiştirmek için yeni bağlantı yapıştırın.` : 'Sitede yaklaşık konum olarak haritada gösterilir. Boş bırakırsanız harita çıkmaz.'}</p>
+      <div class="sm:col-span-2 lg:col-span-3">
+        <MapPicker lat={s('lat')} lng={s('lng')} />
       </div>
       <details class="sm:col-span-2 lg:col-span-3">
-        <summary class="cursor-pointer text-sm font-medium text-muted hover:text-ink">Enlem ve boylamı elle gir</summary>
+        <summary class="cursor-pointer text-sm font-medium text-muted hover:text-ink">Harita bağlantısı ya da koordinatla gir (isteğe bağlı)</summary>
         <div class="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      <div>
-        <label for="lat" class={ui.label}>Enlem</label>
-        <input id="lat" name="lat" inputmode="decimal" value={s('lat')} placeholder="40.9247" class={ui.input} />
-      </div>
-      <div>
-        <label for="lng" class={ui.label}>Boylam</label>
-        <input id="lng" name="lng" inputmode="decimal" value={s('lng')} placeholder="29.1311" class={ui.input} />
-      </div>
+          <div class="sm:col-span-2 lg:col-span-3" data-geo>
+            <label for="mapLink" class={ui.label}>Harita bağlantısı</label>
+            <div class="flex gap-2">
+              <input id="mapLink" inputmode="url" placeholder="Google Haritalar'da Paylaş → Bağlantıyı kopyala deyip buraya yapıştırın" class={ui.input} />
+              <button type="button" class={`${ui.btnGhost} shrink-0`}>Konumu al</button>
+            </div>
+            <p class={ui.hint} data-geo-status>Bağlantıdaki konum haritada iğneyle gösterilir.</p>
+          </div>
+          <div>
+            <label for="lat" class={ui.label}>Enlem</label>
+            <input id="lat" name="lat" inputmode="decimal" value={s('lat')} placeholder="40.9247" class={ui.input} />
+          </div>
+          <div>
+            <label for="lng" class={ui.label}>Boylam</label>
+            <input id="lng" name="lng" inputmode="decimal" value={s('lng')} placeholder="29.1311" class={ui.input} />
+          </div>
         </div>
       </details>
     </div>
@@ -384,7 +388,9 @@ const grid = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3'
       if (res?.ok) {
         document.querySelector('#lat').value = data.lat
         document.querySelector('#lng').value = data.lng
-        status.textContent = '✓ Konum alındı. En alttaki düğmeyle kaydetmeyi unutmayın.' 
+        // Haritadaki iğne de bu konuma gelsin.
+        document.querySelector('[data-map-picker]')?.dispatchEvent(new Event('map:refresh'))
+        status.textContent = '✓ Konum alındı ve haritada işaretlendi. En alttaki düğmeyle kaydetmeyi unutmayın.' 
         status.classList.add('text-emerald-700')
       } else {
         status.textContent = data.error || 'Konum alınamadı.'
