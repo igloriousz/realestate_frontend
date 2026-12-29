@@ -61,7 +61,9 @@ const all = list.ok ? list.data.items : []
 const items = past ? all.filter((a) => a.status !== 'planli' || +new Date(a.startsAt) < +startOfToday) : all
 const edit = editing?.ok ? editing.data.item : null
 // Form değerleri: hatalı gönderim > düzenlenen kayıt > boş
-const f = (k: string) => String(v?.[k] ?? (edit ? ({ ...edit, startsAt: isoToLocal(edit.startsAt) } as Record<string, unknown>)[k] ?? '' : ''))
+// Talep ekranındaki "randevu ekle" bağlantısı müşteriyi ve portföyü hazır getirir.
+const preset: Record<string, string> = { leadId: sp.get('talep') ?? '', listingId: sp.get('portfoy') ?? '' }
+const f = (k: string) => String(v?.[k] ?? (edit ? ({ ...edit, startsAt: isoToLocal(edit.startsAt) } as Record<string, unknown>)[k] ?? '' : preset[k] ?? ''))
 const reminds = v ? [] : (edit?.remindMinutes ?? [1440, 60])
 const days = [...new Set(items.map((a) => dayKey(a.startsAt)))].map((d) => ({ day: d, items: items.filter((a) => dayKey(a.startsAt) === d) }))
 const today = todayTr()
@@ -89,9 +91,9 @@ const tab = (on: boolean) => ['rounded-lg px-4 py-2 text-sm font-semibold', on ?
     )}
   </div>
 
-  <details id="form" class={`${ui.card} group mt-4`} open={!!error || !!edit}>
-    <summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-3.5 text-sm font-semibold sm:px-5 [&::-webkit-details-marker]:hidden">
-      {edit ? <Fragment><Pencil size={16} />Randevuyu düzenle</Fragment> : <Fragment><Plus size={17} />Randevu ekle</Fragment>}
+  <details id="form" class={`${ui.card} group mt-4`} open={!!error || !!edit || !!preset.leadId}>
+    <summary class={ui.addSummary}>
+      {edit ? <Fragment><Pencil size={16} />Randevuyu düzenle</Fragment> : <Fragment><span class="grid h-8 w-8 place-items-center rounded-full bg-navy-900 text-white"><Plus size={18} /></span>Randevu ekle</Fragment>}
     </summary>
     <form method="post" action="/yonetim/ajanda" class="grid gap-4 border-t border-line p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-4">
       <input type="hidden" name="id" value={edit?.id ?? f('id')} />
@@ -124,11 +126,11 @@ const tab = (on: boolean) => ['rounded-lg px-4 py-2 text-sm font-semibold', on ?
         <input id="customerName" name="customerName" maxlength="80" value={f('customerName')} placeholder="Talep seçtiyseniz boş bırakabilirsiniz" class={ui.input} />
       </div>
       <div>
-        <label for="title" class={ui.label}>Başlık</label>
+        <label for="title" class={ui.label}>Başlık (isteğe bağlı)</label>
         <input id="title" name="title" maxlength="120" value={f('title')} placeholder="Boş bırakılırsa otomatik yazılır" class={ui.input} />
       </div>
       <div class:list={[isSuper ? '' : 'sm:col-span-2']}>
-        <label for="location" class={ui.label}>Yer</label>
+        <label for="location" class={ui.label}>Nerede? (isteğe bağlı)</label>
         <input id="location" name="location" maxlength="200" value={f('location')} placeholder="Buluşma yeri" class={ui.input} />
       </div>
       {staff?.ok && (
@@ -140,7 +142,7 @@ const tab = (on: boolean) => ['rounded-lg px-4 py-2 text-sm font-semibold', on ?
         </div>
       )}
       <fieldset class="sm:col-span-2 lg:col-span-4">
-        <legend class={ui.label}>Hatırlatma (telefon bildirimi)</legend>
+        <legend class={ui.label}>Ne zaman hatırlatılsın? (telefona bildirim gelir)</legend>
         <div class="flex flex-wrap gap-2">
           {REMIND_LABEL.map(([m, label]) => (
             <label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-line bg-white px-3 py-2 text-sm has-checked:border-navy-900 has-checked:bg-navy-900 has-checked:text-white">
@@ -151,7 +153,7 @@ const tab = (on: boolean) => ['rounded-lg px-4 py-2 text-sm font-semibold', on ?
         <p class={ui.hint}>Bildirim, danışmanın telefonundaki uygulamadan gelir. Uygulama randevuyu ilk açılışında alır.</p>
       </fieldset>
       <div class="sm:col-span-2 lg:col-span-4">
-        <label for="note" class={ui.label}>Not</label>
+        <label for="note" class={ui.label}>Not (isteğe bağlı)</label>
         <textarea id="note" name="note" rows="2" maxlength="1000" class={ui.textarea}>{f('note')}</textarea>
       </div>
       <div class="flex gap-2 sm:col-span-2 lg:col-span-4">
@@ -195,13 +197,13 @@ const tab = (on: boolean) => ['rounded-lg px-4 py-2 text-sm font-semibold', on ?
               {a.status === 'planli' ? (
                 <Fragment>
                   <button type="submit" name="_action" value="yapildi" class={`${ui.btnGhost} h-9 px-3`}><Check size={15} />Yapıldı</button>
-                  <a href={`/yonetim/ajanda?duzenle=${a.id}#form`} class={`${ui.btnGhost} h-9 px-3`} aria-label="Düzenle"><Pencil size={15} /></a>
-                  <button type="submit" name="_action" value="iptal" class={`${ui.btnGhost} h-9 px-3`} aria-label="İptal et"><X size={15} /></button>
+                  <a href={`/yonetim/ajanda?duzenle=${a.id}#form`} class={`${ui.btnGhost} h-9 px-3`} ><Pencil size={15} />Düzenle</a>
+                  <button type="submit" name="_action" value="iptal" class={`${ui.btnGhost} h-9 px-3`} ><X size={15} />İptal et</button>
                 </Fragment>
               ) : (
                 <button type="submit" name="_action" value="planli" class={`${ui.btnGhost} h-9 px-3`}><RotateCcw size={15} />Yeniden planla</button>
               )}
-              <button type="submit" name="_action" value="sil" class={`${ui.btnDanger} h-9 px-3`} aria-label="Sil" data-confirm="Bu randevu silinsin mi?"><Trash size={15} /></button>
+              <button type="submit" name="_action" value="sil" class={`${ui.btnDanger} h-9 px-3`} data-confirm="Bu randevu silinsin mi?"><Trash size={15} />Sil</button>
             </form>
           </li>
         ))}

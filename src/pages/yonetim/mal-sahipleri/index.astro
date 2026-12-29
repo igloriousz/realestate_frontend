@@ -20,7 +20,7 @@ const s = (k: string) => String(v[k] ?? '')
 <AdminLayout title="Mal sahipleri" error={error ?? (list.ok ? null : list.error)}>
   <p class="mb-4 max-w-2xl text-sm text-muted">{user!.role === 'superadmin' ? 'Ofisin tüm mal sahipleri.' : 'Sizin eklediğiniz mal sahipleri.'} Bu bilgiler sitede gösterilmez.</p>
   <details class={`${ui.card} group`} open={!!error}>
-    <summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-3.5 text-sm font-semibold sm:px-5 [&::-webkit-details-marker]:hidden"><Plus size={17} />Yeni mal sahibi ekle</summary>
+    <summary class={ui.addSummary}><span class="grid h-8 w-8 place-items-center rounded-full bg-navy-900 text-white"><Plus size={18} /></span>Yeni mal sahibi ekle</summary>
     <form method="post" class="grid gap-4 border-t border-line p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-3">
       <div>
         <label for="name" class={ui.label}>Ad soyad</label>

@@ -2,6 +2,8 @@
 import ArrowLeft from '@lucide/astro/icons/arrow-left'
 import Phone from '@lucide/astro/icons/phone'
 import MessageCircle from '@lucide/astro/icons/message-circle'
+import Plus from '@lucide/astro/icons/plus'
+import CalendarPlus from '@lucide/astro/icons/calendar-plus'
 import AdminLayout from '../../../layouts/AdminLayout.astro'
 import ShowingList from '../../../components/admin/ShowingList.astro'
 import { LEAD_STATUS_LABEL, LEAD_STATUS_STYLE, adminApi, formatDateTime, localToIso, ui, type AdminUser, type Lead, type LeadStatus, type Showing } from '../../../lib/admin'
@@ -37,15 +39,141 @@ if (!res.ok) Astro.response.status = res.status
 const d = res.ok ? res.data : null
 const l = d?.lead
 const digits = l ? l.phone.replace(/\D/g, '').replace(/^0/, '90') : ''
-const others = l ? (Object.keys(LEAD_STATUS_LABEL) as LeadStatus[]).filter((s) => s !== l.status) : []
+const steps = (Object.keys(LEAD_STATUS_LABEL) as LeadStatus[]).filter((s) => s !== 'kaybedildi')
 ---
 <AdminLayout title={l ? l.name : 'Talep bulunamadı'} error={error ?? (res.ok ? null : res.error)}>
-  <a href="/yonetim/talepler" class="inline-flex items-center gap-2 text-sm font-medium text-muted hover:text-ink"><ArrowLeft size={16} />Talepler</a>
+  <a href="/yonetim/talepler" class="inline-flex items-center gap-2 text-sm font-medium text-muted hover:text-ink"><ArrowLeft size={16} />Tüm talepler</a>
   {d && l && (
-    <div class="mt-4 grid gap-5 xl:grid-cols-[1fr_340px] xl:items-start">
-      <div class="min-w-0 space-y-5">
-        <form method="post" class={`${ui.card} grid gap-4 p-4 sm:grid-cols-2 sm:p-6`}>
+    <div class="mt-4 max-w-4xl space-y-5">
+      <!-- Müşteri: kim, nasıl ulaşılır -->
+      <section class={`${ui.card} p-4 sm:p-6`}>
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="min-w-0">
+            <p class="text-2xl font-semibold tracking-tight">{l.name}</p>
+            <p class="mt-1 text-lg font-medium tabular-nums">{l.phone}</p>
+            <p class="mt-2 text-sm text-muted">{l.source === 'site' ? 'Siteden geldi' : 'Elle girildi'} · {formatDateTime(l.createdAt)}{isSuper ? ` · Danışman: ${d.agentName ?? 'atanmamış'}` : ''}</p>
+            {d.listing && <p class="mt-1 text-sm">İlgilendiği portföy: <a href={`/yonetim/portfoyler/${d.listing.id}`} class="font-semibold text-brand-700 hover:underline">{d.listing.title}</a></p>}
+          </div>
+          {digits.length >= 10 && (
+            <div class="flex w-full gap-2 sm:w-auto">
+              <a href={`tel:+${digits}`} class={`${ui.btn} h-12 flex-1 px-6 text-base sm:flex-none`}><Phone size={18} />Ara</a>
+              <a href={`https://wa.me/${digits}`} target="_blank" rel="noopener" class="inline-flex h-12 flex-1 items-center justify-center gap-2 rounded-lg bg-[#128c4b] px-6 text-base font-semibold text-white transition-colors hover:bg-[#0f7a41] sm:flex-none"><MessageCircle size={18} />WhatsApp</a>
+            </div>
+          )}
+        </div>
+
+        <div class="mt-5 border-t border-line pt-4">
+          <p class="text-sm font-semibold">Bu müşteriyle hangi aşamadasınız?</p>
+          <p class="mt-0.5 text-[13px] text-muted">Değiştirmek için aşamaya dokunun.</p>
+          <div class="mt-3 flex flex-wrap gap-2">
+            {steps.map((s, i) => (
+              <form method="post">
+                <input type="hidden" name="_action" value="status" />
+                <input type="hidden" name="to" value={s} />
+                <button type="submit" disabled={s === l.status} class:list={['inline-flex h-11 cursor-pointer items-center gap-2 rounded-full border px-4 text-sm font-semibold transition-colors disabled:cursor-default', s === l.status ? 'border-navy-900 bg-navy-900 text-white' : 'border-line bg-white hover:border-navy-700/40']}>
+                  <span class:list={['grid h-6 w-6 place-items-center rounded-full text-xs', s === l.status ? 'bg-white/20' : 'bg-surface']}>{i + 1}</span>{LEAD_STATUS_LABEL[s]}
+                </button>
+              </form>
+            ))}
+          </div>
+          {l.status === 'kaybedildi' ? (
+            <p class="mt-3 rounded-lg bg-surface px-4 py-3 text-sm"><strong>Kaybedildi.</strong>{l.lostReason ? ` Sebep: ${l.lostReason}` : ''} Yeniden açmak için yukarıdan bir aşama seçin.</p>
+          ) : (
+            <details class="mt-3 text-sm">
+              <summary class="cursor-pointer font-medium text-muted hover:text-ink">Müşteri vazgeçti mi? Kaybedildi olarak işaretle</summary>
+              <form method="post" class="mt-2 max-w-md space-y-2">
+                <input type="hidden" name="_action" value="status" />
+                <input type="hidden" name="to" value="kaybedildi" />
+                <label class="block text-sm font-semibold">Neden?
+                  <textarea name="note" required minlength="3" maxlength="500" rows="2" placeholder="Başka yerden aldı, bütçe yetmedi…" class={`${ui.textarea} mt-1 font-normal`}></textarea>
+                </label>
+                <button type="submit" class={ui.btnGhost}>Kaybedildi olarak işaretle</button>
+              </form>
+            </details>
+          )}
+        </div>
+      </section>
+
+      <div class="grid gap-5 lg:grid-cols-2 lg:items-start">
+        <!-- Takip: ne zaman aranacak, randevu -->
+        <section class={`${ui.card} p-4 sm:p-6`}>
+          <h2 class="text-lg font-semibold">Takip</h2>
+          <form method="post" class="mt-3">
+            <input type="hidden" name="_action" value="save" />
+            <input type="hidden" name="name" value={l.name} />
+            <input type="hidden" name="phone" value={l.phone} />
+            <input type="hidden" name="listingId" value={l.listingId ?? ''} />
+            {isSuper && <input type="hidden" name="agentId" value={l.agentId ?? ''} />}
+            <label for="nextActionAt" class={ui.label}>Ne zaman tekrar arayacaksınız?</label>
+            <div class="flex gap-2">
+              <input id="nextActionAt" name="nextActionAt" type="date" value={l.nextActionAt ?? ''} class={ui.input} />
+              <button type="submit" class={`${ui.btn} shrink-0`}>Kaydet</button>
+            </div>
+            <p class={ui.hint}>O gün geldiğinde Özet ekranında hatırlatılır.</p>
+          </form>
+          <a href={`/yonetim/ajanda?talep=${l.id}${l.listingId ? `&portfoy=${l.listingId}` : ''}#form`} class={`${ui.btnGhost} mt-4 w-full`}><CalendarPlus size={17} />Bu müşteriyle randevu ekle</a>
+        </section>
+
+        <!-- Notlar -->
+        <section class={`${ui.card} p-4 sm:p-6`}>
+          <h2 class="text-lg font-semibold">Not ekle</h2>
+          <form method="post" class="mt-3 space-y-2">
+            <input type="hidden" name="_action" value="note" />
+            <textarea name="text" required minlength="2" maxlength="2000" rows="3" placeholder="Ne konuştunuz? Ne istiyor, bütçesi ne…" aria-label="Yeni not" class={ui.textarea}></textarea>
+            <button type="submit" class={ui.btn}>Notu kaydet</button>
+          </form>
+        </section>
+      </div>
+
+      <section class={`${ui.card} p-4 sm:p-6`}>
+        <h2 class="text-lg font-semibold">Geçmiş</h2>
+        {d.notes.length > 0 ? (
+          <ol class="mt-4 space-y-4 text-[15px]">
+            {d.notes.map((n) => (
+              <li class:list={['border-l-2 pl-4', n.type === 'asama' ? 'border-brand-500' : 'border-line']}>
+                <p class:list={['whitespace-pre-line', n.type === 'asama' && 'font-semibold']}>{n.text}</p>
+                <p class="mt-0.5 text-sm text-muted">{n.userName ?? 'Silinmiş kullanıcı'} · {formatDateTime(n.createdAt)}</p>
+              </li>
+            ))}
+          </ol>
+        ) : (
+          <p class="mt-3 text-sm text-muted">Henüz not yok. Müşteriyle her görüşmeden sonra kısa bir not düşmek işinizi kolaylaştırır.</p>
+        )}
+      </section>
+
+      <section class={`${ui.card} p-4 sm:p-6`}>
+        <h2 class="text-lg font-semibold">Gösterimler <span class="font-normal text-muted">({d.showings.length})</span></h2>
+        <details class="mt-3 rounded-lg border border-line">
+          <summary class={ui.addSummary}><span class="grid h-8 w-8 place-items-center rounded-full bg-navy-900 text-white"><Plus size={18} /></span>Gösterim ekle</summary>
+          <form method="post" class="grid gap-4 border-t border-line p-4 sm:grid-cols-2">
+            <input type="hidden" name="_action" value="showing" />
+            <input type="hidden" name="customerName" value={l.name} />
+            <div>
+              <label for="sh-listing" class={ui.label}>Hangi portföy gösterildi?</label>
+              <select id="sh-listing" name="listingId" required class={ui.input}>
+                <option value="">Seçin</option>
+                {portfolios.ok && portfolios.data.items.map((p) => <option value={p.id} selected={l.listingId === p.id}>{p.title}</option>)}
+              </select>
+            </div>
+            <div>
+              <label for="sh-at" class={ui.label}>Ne zaman gösterildi?</label>
+              <input id="sh-at" name="shownAt" type="datetime-local" required class={ui.input} />
+            </div>
+            <div class="sm:col-span-2">
+              <label for="sh-result" class={ui.label}>Nasıl geçti? (isteğe bağlı)</label>
+              <textarea id="sh-result" name="result" rows="2" maxlength="1000" placeholder="Beğendi mi, itirazı ne, teklif verdi mi…" class={ui.textarea}></textarea>
+            </div>
+            <div class="sm:col-span-2"><button type="submit" class={ui.btn}>Gösterimi kaydet</button></div>
+          </form>
+        </details>
+        <ShowingList showings={d.showings} showListing />
+      </section>
+
+      <details class={`${ui.card}`}>
+        <summary class={ui.addSummary}>Müşteri bilgilerini düzelt<span class="ml-auto rounded-full bg-surface px-2.5 py-0.5 text-xs font-medium text-muted">Ad, telefon, portföy</span></summary>
+        <form method="post" class="grid gap-4 border-t border-line p-4 sm:grid-cols-2 sm:p-5">
           <input type="hidden" name="_action" value="save" />
+          <input type="hidden" name="nextActionAt" value={l.nextActionAt ?? ''} />
           <div>
             <label for="name" class={ui.label}>Ad soyad</label>
             <input id="name" name="name" required minlength="2" maxlength="80" value={l.name} class={ui.input} />
@@ -61,11 +189,6 @@ const others = l ? (Object.keys(LEAD_STATUS_LABEL) as LeadStatus[]).filter((s) =
               {portfolios.ok && portfolios.data.items.map((p) => <option value={p.id} selected={l.listingId === p.id}>{p.title}</option>)}
             </select>
           </div>
-          <div>
-            <label for="nextActionAt" class={ui.label}>Sonraki adım tarihi</label>
-            <input id="nextActionAt" name="nextActionAt" type="date" value={l.nextActionAt ?? ''} class={ui.input} />
-            <p class={ui.hint}>Tarihi gelince Özet ekranında hatırlatılır.</p>
-          </div>
           {staff?.ok && (
             <div>
               <label for="agentId" class={ui.label}>Takip eden danışman</label>
@@ -74,97 +197,9 @@ const others = l ? (Object.keys(LEAD_STATUS_LABEL) as LeadStatus[]).filter((s) =
               </select>
             </div>
           )}
-          <div class="flex flex-wrap items-center gap-2 sm:col-span-2">
-            <button type="submit" class={ui.btn}>Kaydet</button>
-            {digits.length >= 10 && <a href={`tel:+${digits}`} class={ui.btnGhost}><Phone size={16} />Ara</a>}
-            {digits.length >= 10 && <a href={`https://wa.me/${digits}`} target="_blank" rel="noopener" class={ui.btnGhost}><MessageCircle size={16} />WhatsApp</a>}
-          </div>
+          <div class="sm:col-span-2"><button type="submit" class={ui.btn}>Kaydet</button></div>
         </form>
-
-        <section class={`${ui.card} p-4 sm:p-6`}>
-          <h2 class="text-base font-semibold">Gösterimler <span class="font-normal text-muted">({d.showings.length})</span></h2>
-          <ShowingList showings={d.showings} showListing />
-          <details class="mt-4 rounded-lg border border-line">
-            <summary class="cursor-pointer list-none px-3.5 py-2.5 text-sm font-semibold [&::-webkit-details-marker]:hidden">+ Gösterim kaydet</summary>
-            <form method="post" class="grid gap-3 px-3.5 pb-3.5 sm:grid-cols-2">
-              <input type="hidden" name="_action" value="showing" />
-              <input type="hidden" name="customerName" value={l.name} />
-              <div>
-                <label for="sh-listing" class={ui.label}>Gösterilen portföy</label>
-                <select id="sh-listing" name="listingId" required class={ui.input}>
-                  <option value="">Seçin</option>
-                  {portfolios.ok && portfolios.data.items.map((p) => <option value={p.id} selected={l.listingId === p.id}>{p.title}</option>)}
-                </select>
-              </div>
-              <div>
-                <label for="sh-at" class={ui.label}>Tarih ve saat</label>
-                <input id="sh-at" name="shownAt" type="datetime-local" required class={ui.input} />
-              </div>
-              <div class="sm:col-span-2">
-                <label for="sh-result" class={ui.label}>Sonuç notu</label>
-                <textarea id="sh-result" name="result" rows="2" maxlength="1000" placeholder="Beğendi mi, itirazı ne, teklif verdi mi…" class={ui.textarea}></textarea>
-              </div>
-              <div class="sm:col-span-2"><button type="submit" class={ui.btn}>Gösterimi kaydet</button></div>
-            </form>
-          </details>
-        </section>
-
-        <section class={`${ui.card} p-4 sm:p-6`}>
-          <h2 class="text-base font-semibold">Notlar ve geçmiş</h2>
-          <form method="post" class="mt-3 space-y-2">
-            <input type="hidden" name="_action" value="note" />
-            <textarea name="text" required minlength="2" maxlength="2000" rows="2" placeholder="Arama notu, müşterinin isteği…" aria-label="Yeni not" class={ui.textarea}></textarea>
-            <button type="submit" class={ui.btnGhost}>Not ekle</button>
-          </form>
-          {d.notes.length > 0 ? (
-            <ol class="mt-5 space-y-3 text-sm">
-              {d.notes.map((n) => (
-                <li class:list={['border-l-2 pl-3', n.type === 'asama' ? 'border-brand-500' : 'border-line']}>
-                  <p class:list={['whitespace-pre-line', n.type === 'asama' && 'font-medium']}>{n.text}</p>
-                  <p class="mt-0.5 text-xs text-muted">{n.userName ?? 'Silinmiş kullanıcı'} · {formatDateTime(n.createdAt)}</p>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p class="mt-4 text-sm text-muted">Henüz not yok.</p>
-          )}
-        </section>
-      </div>
-
-      <aside class={`${ui.card} p-4 sm:p-5 xl:sticky xl:top-5 xl:max-h-[calc(100vh-2.5rem)] xl:overflow-y-auto`}>
-        <div class="flex items-center justify-between gap-3">
-          <span class:list={['rounded-full px-3 py-1 text-sm font-semibold', LEAD_STATUS_STYLE[l.status]]}>{LEAD_STATUS_LABEL[l.status]}</span>
-          <span class="text-xs text-muted">{l.source === 'site' ? 'Siteden' : 'Elle girildi'}</span>
-        </div>
-        <dl class="mt-4 space-y-2 text-sm">
-          <div class="flex justify-between gap-3"><dt class="text-muted">Geldiği tarih</dt><dd class="text-right font-medium">{formatDateTime(l.createdAt)}</dd></div>
-          <div class="flex justify-between gap-3"><dt class="text-muted">Danışman</dt><dd class="text-right font-medium">{d.agentName ?? 'Atanmamış'}</dd></div>
-          {d.listing && <div class="flex justify-between gap-3"><dt class="shrink-0 text-muted">Portföy</dt><dd class="min-w-0 text-right font-medium"><a href={`/yonetim/portfoyler/${d.listing.id}`} class="hover:underline">{d.listing.title}</a></dd></div>}
-          {l.status === 'kaybedildi' && l.lostReason && <div><dt class="text-muted">Kaybedilme sebebi</dt><dd class="mt-0.5 font-medium">{l.lostReason}</dd></div>}
-        </dl>
-        <div class="mt-5 space-y-2 border-t border-line pt-4">
-          <h2 class="text-sm font-semibold">Aşamayı değiştir</h2>
-          {others.map((s) =>
-            s === 'kaybedildi' ? (
-              <details class="rounded-lg border border-line">
-                <summary class="cursor-pointer list-none px-3.5 py-2.5 text-sm font-semibold [&::-webkit-details-marker]:hidden">Kaybedildi…</summary>
-                <form method="post" class="space-y-2 px-3.5 pb-3.5">
-                  <input type="hidden" name="_action" value="status" />
-                  <input type="hidden" name="to" value={s} />
-                  <textarea name="note" required minlength="3" maxlength="500" rows="2" placeholder="Sebep: başka yerden aldı, bütçe yetmedi…" aria-label="Kaybedilme sebebi" class={ui.textarea}></textarea>
-                  <button type="submit" class={`${ui.btnGhost} w-full`}>Kaybedildi olarak işaretle</button>
-                </form>
-              </details>
-            ) : (
-              <form method="post">
-                <input type="hidden" name="_action" value="status" />
-                <input type="hidden" name="to" value={s} />
-                <button type="submit" class={`${s === 'kazanildi' ? ui.btn : ui.btnGhost} w-full`}>{LEAD_STATUS_LABEL[s]}</button>
-              </form>
-            ),
-          )}
-        </div>
-      </aside>
+      </details>
     </div>
   )}
 </AdminLayout>

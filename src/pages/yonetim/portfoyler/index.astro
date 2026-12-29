@@ -23,6 +23,9 @@ const [list, staff] = await Promise.all([
 const items = list.ok ? list.data.items : []
 const thumb = (src: string) => src.replace(/\.webp$/, '-480.webp')
 const date = formatDate
+// Aşama süzgeci tek dokunuşla çalışır; arama ve danışman seçimi korunur.
+const chipHref = (v: string) => `/yonetim/portfoyler?${new URLSearchParams(Object.entries({ durum: v, q, danisman }).filter(([, x]) => x))}`
+const chips: [string, string][] = [['', 'Tümü'], ...(Object.entries(STATUS_LABEL) as [string, string][])]
 ---
 <AdminLayout title="Portföyler" error={list.ok ? null : list.error}>
   <div class="flex flex-wrap items-end justify-between gap-3">
@@ -32,22 +35,24 @@ const date = formatDate
         <Search size={16} class="pointer-events-none absolute left-3 top-3.5 text-muted" />
         <input name="q" value={q} placeholder="Başlık, il ya da ilçe" class={`${ui.input} pl-9`} />
       </label>
-      <select name="durum" aria-label="Aşama" class={`${ui.input} sm:w-auto`}>
-        <option value="">Tüm aşamalar (arşiv hariç)</option>
-        {Object.entries(STATUS_LABEL).map(([v, label]) => <option value={v} selected={durum === v}>{label}</option>)}
-      </select>
+      {durum && <input type="hidden" name="durum" value={durum} />}
       {staff?.ok && (
         <select name="danisman" aria-label="Danışman" class={`${ui.input} sm:w-auto`}>
           <option value="">Tüm danışmanlar</option>
           {staff.data.items.map((u) => <option value={u.id} selected={danisman === String(u.id)}>{u.name}</option>)}
         </select>
       )}
-      <button type="submit" class={ui.btnGhost}>Filtrele</button>
+      <button type="submit" class={ui.btnGhost}>Ara</button>
     </form>
     <a href="/yonetim/portfoyler/yeni" class={`${ui.btn} w-full sm:w-auto`}><Plus size={17} />Portföy ekle</a>
   </div>
 
-  <p class="mt-4 text-sm text-muted">{items.length} portföy</p>
+  <nav class="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0" aria-label="Aşamaya göre süz">
+    {chips.map(([v, label]) => (
+      <a href={chipHref(v)} aria-current={durum === v ? 'true' : undefined} class="shrink-0 rounded-full border border-line bg-white px-4 py-2 text-sm font-medium text-muted transition-colors hover:border-navy-700/40 aria-[current]:border-navy-900 aria-[current]:bg-navy-900 aria-[current]:font-semibold aria-[current]:text-white">{label}</a>
+    ))}
+  </nav>
+  <p class="mt-4 text-sm text-muted">{items.length} portföy{!durum && ' (arşivdekiler hariç)'}</p>
   {items.length > 0 ? (
     <ul class={`${ui.card} mt-2 divide-y divide-line`}>
       {items.map((l) => (
@@ -57,11 +62,11 @@ const date = formatDate
               ? <img src={thumb(l.image)} alt="" width="88" height="55" loading="lazy" class="row-span-2 aspect-[8/5] w-full rounded-md bg-surface object-cover sm:row-span-1" />
               : <span class="row-span-2 grid aspect-[8/5] w-full place-items-center rounded-md bg-surface text-[11px] text-muted sm:row-span-1">Foto yok</span>}
             <span class="min-w-0">
-              <span class="flex items-center gap-1.5 text-sm font-semibold">
+              <span class="flex items-center gap-1.5 text-[15px] font-semibold">
                 {l.featured && <Star size={14} class="shrink-0 fill-brand-500 text-brand-500" />}
                 <span class="truncate">{l.title}</span>
               </span>
-              <span class="block truncate text-xs text-muted">
+              <span class="block truncate text-[13px] text-muted">
                 {TYPE_LABEL[l.listingType]} {CATEGORY_LABEL[l.category]} · {[l.city, l.district].filter(Boolean).join(', ') || 'Konum yok'}{isSuper ? ` · ${l.agentName ?? 'Sorumlu yok'}` : ''}
               </span>
             </span>

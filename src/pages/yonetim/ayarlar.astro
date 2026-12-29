@@ -1,6 +1,6 @@
 ---
 import AdminLayout from '../../layouts/AdminLayout.astro'
-import { adminApi, ui, type Settings } from '../../lib/admin'
+import { adminApi, ui, type Settings, phoneInput } from '../../lib/admin'
 
 const { user, token } = Astro.locals
 if (user!.role !== 'superadmin') return Astro.redirect('/yonetim')
@@ -35,7 +35,7 @@ const group = `${ui.card} p-4 sm:p-6`
         </div>
         <div>
           <label for="phone" class={ui.label}>Telefon</label>
-          <input id="phone" name="phone" inputmode="tel" value={s('phone')} placeholder="902121234567" class={ui.input} />
+          <input id="phone" name="phone" inputmode="tel" autocomplete="tel" value={phoneInput(s('phone'))} placeholder="0530 567 24 73" class={ui.input} />
         </div>
         <div>
           <label for="email" class={ui.label}>E-posta</label>

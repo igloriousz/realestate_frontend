@@ -85,14 +85,16 @@ export async function adminApi<T>(token: string | undefined, path: string, init:
 
 // Ortak görünüm sınıfları
 export const ui = {
-  input: 'h-11 w-full rounded-lg border border-line bg-white px-3 text-sm outline-none transition-colors placeholder:text-muted/70 focus:border-brand-500 disabled:bg-surface disabled:text-muted',
-  textarea: 'w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm leading-relaxed outline-none transition-colors placeholder:text-muted/70 focus:border-brand-500',
-  label: 'mb-1.5 block text-[13px] font-semibold',
-  hint: 'mt-1 text-xs text-muted',
+  input: 'h-11 w-full rounded-lg border border-line bg-white px-3 text-[15px] outline-none transition-colors placeholder:text-muted/70 focus:border-brand-500 disabled:bg-surface disabled:text-muted',
+  textarea: 'w-full rounded-lg border border-line bg-white px-3 py-2.5 text-[15px] leading-relaxed outline-none transition-colors placeholder:text-muted/70 focus:border-brand-500',
+  label: 'mb-1.5 block text-sm font-semibold',
+  hint: 'mt-1.5 text-[13px] leading-snug text-muted',
   btn: 'inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-navy-900 px-5 text-sm font-semibold text-white transition-colors hover:bg-navy-800 disabled:cursor-not-allowed disabled:opacity-50',
   btnGhost: 'inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-line bg-white px-4 text-sm font-semibold transition-colors hover:border-navy-700/40 disabled:cursor-not-allowed disabled:opacity-50',
   btnDanger: 'inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-red-200 bg-white px-4 text-sm font-semibold text-red-700 transition-colors hover:bg-red-50',
   card: 'rounded-xl border border-line bg-white',
+  /** Açılır "+ ekle" başlığı: düğme gibi görünür ki tıklanacağı belli olsun. */
+  addSummary: 'flex cursor-pointer list-none items-center gap-2.5 px-4 py-4 text-[15px] font-semibold text-navy-900 sm:px-5 [&::-webkit-details-marker]:hidden',
 }
 
 /** Yönlendirmeyle taşınan kısa bildirimler (?m=...). */
@@ -101,7 +103,7 @@ export const FLASH: Record<string, string> = {
   olusturuldu: 'Portföy taslak olarak oluşturuldu. Fotoğrafları ekleyip onaya gönderebilirsiniz.',
   asama: 'Portföyün aşaması güncellendi.',
   silindi: 'Taslak silindi.',
-  personel: 'Personel kaydedildi.',
+  personel: 'Kişi kaydedildi.',
   malsahibi: 'Mal sahibi kaydedildi.',
   ayarlar: 'Ayarlar kaydedildi.',
   talep: 'Talep kaydedildi.',
@@ -150,3 +152,9 @@ export const dayKey = (s: string | number) => new Date(new Date(s).getTime() + 3
 export const isoToLocal = (s: string) => new Date(new Date(s).getTime() + 3 * 3_600_000).toISOString().slice(0, 16)
 /** 31 Ara Perşembe */
 export const formatDayLong = (d: string) => new Date(`${d}T12:00:00+03:00`).toLocaleDateString('tr-TR', { timeZone: TZ, day: 'numeric', month: 'long', weekday: 'long' })
+
+/** Kayıtlı numarayı (905305672473) alışılmış yazımla gösterir: 0530 567 24 73 */
+export const phoneInput = (digits: unknown) => {
+  const m = String(digits ?? '').match(/^90(\d{3})(\d{3})(\d{2})(\d{2})$/)
+  return m ? `0${m[1]} ${m[2]} ${m[3]} ${m[4]}` : String(digits ?? '')
+}

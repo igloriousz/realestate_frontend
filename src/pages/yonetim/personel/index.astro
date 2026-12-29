@@ -2,7 +2,7 @@
 import Plus from '@lucide/astro/icons/plus'
 import UserRound from '@lucide/astro/icons/user-round'
 import AdminLayout from '../../../layouts/AdminLayout.astro'
-import { ROLE_LABEL, adminApi, ui, type AdminUser } from '../../../lib/admin'
+import { ROLE_LABEL, adminApi, ui, type AdminUser, phoneInput } from '../../../lib/admin'
 import { formatPhone } from '../../../lib/format'
 
 const { user, token } = Astro.locals
@@ -21,9 +21,9 @@ const list = await adminApi<{ items: AdminUser[] }>(token, '/users')
 const items = list.ok ? list.data.items : []
 const s = (k: string) => String(v[k] ?? '')
 ---
-<AdminLayout title="Personel" error={error ?? (list.ok ? null : list.error)}>
+<AdminLayout title="Ekip" error={error ?? (list.ok ? null : list.error)}>
   <details class={`${ui.card} group`} open={!!error}>
-    <summary class="flex cursor-pointer list-none items-center gap-2 px-4 py-3.5 text-sm font-semibold sm:px-5 [&::-webkit-details-marker]:hidden"><Plus size={17} />Yeni personel ekle</summary>
+    <summary class={ui.addSummary}><span class="grid h-8 w-8 place-items-center rounded-full bg-navy-900 text-white"><Plus size={18} /></span>Ekibe yeni kişi ekle</summary>
     <form method="post" class="grid gap-4 border-t border-line p-4 sm:grid-cols-2 sm:p-5 lg:grid-cols-3">
       <div>
         <label for="name" class={ui.label}>Ad soyad</label>
@@ -35,8 +35,8 @@ const s = (k: string) => String(v[k] ?? '')
       </div>
       <div>
         <label for="phone" class={ui.label}>Telefon</label>
-        <input id="phone" name="phone" inputmode="tel" value={s('phone')} placeholder="905551234567" class={ui.input} />
-        <p class={ui.hint}>Ülke koduyla, yalnızca rakam. Sitede ve WhatsApp bağlantısında kullanılır.</p>
+        <input id="phone" name="phone" inputmode="tel" autocomplete="tel" value={phoneInput(s('phone'))} placeholder="0530 567 24 73" class={ui.input} />
+        <p class={ui.hint}>Alıştığınız gibi yazın. Sitede ve WhatsApp bağlantısında kullanılır.</p>
       </div>
       <div>
         <label for="email" class={ui.label}>E-posta (giriş için)</label>

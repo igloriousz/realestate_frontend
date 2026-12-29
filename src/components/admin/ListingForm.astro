@@ -72,7 +72,7 @@ const grid = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3'
         </div>
       </div>
       <div>
-        <p class={ui.label}>Açıklama</p>
+        <p id="description-box" class={`${ui.label} scroll-mt-28`}>Açıklama</p>
         <RichEditor name="description" value={s('description')} min={50} placeholder="Portföyü ziyaretçiye anlatın: konumu, öne çıkan yanları, kimin için uygun olduğu…" />
         <p class={ui.hint}>Önemli yerleri "Kalın" yapabilir, özellikleri "Liste" ile alt alta yazabilir, "Simge ekle" ile küçük resimler koyabilirsiniz.</p>
       </div>
@@ -269,7 +269,7 @@ const grid = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3'
         </select>
       </div>
       <label class="flex items-center gap-3 self-end rounded-lg border border-line px-3.5 py-3 text-sm font-medium">
-        <input type="checkbox" name="eidsVerified" checked={v.eidsVerified === true || v.eidsVerified === 'on'} class="h-4 w-4 accent-navy-900" />
+        <input type="checkbox" id="eidsVerified" name="eidsVerified" checked={v.eidsVerified === true || v.eidsVerified === 'on'} class="h-4 w-4 accent-navy-900" />
         EİDS yetkisi alındı
       </label>
       <div>
@@ -327,7 +327,7 @@ const grid = 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3'
     </div>
   </details>
 
-  <div class="sticky bottom-0 -mx-4 flex gap-3 border-t border-line bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
+  <div class="sticky bottom-16 z-10 -mx-4 flex gap-3 lg:bottom-0 border-t border-line bg-white/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 lg:-mx-8 lg:px-8">
     <button type="submit" class={`${ui.btn} h-12 px-7 text-base`}>{submitLabel}</button>
     <a href="/yonetim/portfoyler" class={ui.btnGhost}>Vazgeç</a>
   </div>

@@ -2,7 +2,7 @@
 import ArrowLeft from '@lucide/astro/icons/arrow-left'
 import AdminLayout from '../../../layouts/AdminLayout.astro'
 import AvatarUpload from '../../../components/admin/AvatarUpload.astro'
-import { ROLE_LABEL, adminApi, ui, type AdminUser } from '../../../lib/admin'
+import { ROLE_LABEL, adminApi, ui, type AdminUser, phoneInput } from '../../../lib/admin'
 
 const { user, token } = Astro.locals
 if (user!.role !== 'superadmin') return Astro.redirect('/yonetim')
@@ -39,7 +39,7 @@ const isSelf = u?.id === user!.id
         </div>
         <div>
           <label for="phone" class={ui.label}>Telefon</label>
-          <input id="phone" name="phone" inputmode="tel" value={s('phone')} placeholder="905551234567" class={ui.input} />
+          <input id="phone" name="phone" inputmode="tel" autocomplete="tel" value={phoneInput(s('phone'))} placeholder="0530 567 24 73" class={ui.input} />
         </div>
         <div>
           <label for="email" class={ui.label}>E-posta (giriş için)</label>
